@@ -27,7 +27,7 @@ The proof of concept works. It is tagged `poc` in this repo and was tried on a r
 ## Anti-goals
 
 - A plugin that silently does nothing on a Kotlin version we don't support. It must fail with a clear message instead.
-- Client code in the public repo. The client example is deleted, not cleaned.
+- Client code in the public repo. The client example from the POC is deleted, not cleaned.
 
 ## Approaches considered
 
