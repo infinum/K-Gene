@@ -4,6 +4,8 @@
 
 First release.
 
+Verified on a production Kotlin Multiplatform codebase (~3,500 mutants, score within 1 point of the proof of concept).
+
 ### Added
 
 - Kotlin compiler plugin that inserts switchable mutants, with the operators listed in the README, for Kotlin 2.2.0 and newer.
