@@ -60,12 +60,15 @@ jobs:
           java-version: ${{ env.JAVA_VERSION }}
       - name: Set up Gradle ${{ matrix.gradle }}
         uses: gradle/actions/setup-gradle@v6
-        continue-on-error: true
         timeout-minutes: 5
         with:
           gradle-version: ${{ matrix.gradle }}
           cache-overwrite-existing: true
           gradle-home-cache-cleanup: true
+
+      - name: Check the requested Gradle version is on the PATH
+        run: |
+          gradle --version | grep -qx "Gradle ${{ matrix.gradle }}" || { gradle --version; exit 1; }
 
       # The samples consume the published plugin, so bootstrap mavenLocal first.
       - name: Publish to mavenLocal

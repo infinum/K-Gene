@@ -2,7 +2,7 @@
 set -euo pipefail
 
 if [ "$#" -ne 2 ]; then
-    echo "usage: $0 <sample> <kotlinVersion>" >&2
+    echo "usage: [KGENE_GRADLE_COMMAND=<gradle>] $0 <sample> <kotlinVersion>" >&2
     exit 2
 fi
 

@@ -8,13 +8,15 @@
   ],
   "packageRules": [
     {
-      "description": "A new Kotlin release opens one PR. The DevKit cliVersions list picks up new compiler versions on its own.",
+      "description": "A new Kotlin release opens one PR for the compiler artifacts and Gradle plugins. kotlinx libraries and the compiler plugin DevKit are updated separately.",
       "matchPackageNames": [
-        "org.jetbrains.kotlin{/,}**"
+        "org.jetbrains.kotlin:**",
+        "org.jetbrains.kotlin.**",
+        "!org.jetbrains.kotlin.compiler.plugin.devkit**"
       ],
       "groupName": "Kotlin",
       "prBodyNotes": [
-        "The compiler-plugin test matrix reads the Kotlin versions from the DevKit `cliVersions`, so a new release is picked up automatically. If this bumps the newest Kotlin, also add it to the `samples` matrix in `quality_checks.yml`."
+        "Before merging: the DevKit `cliVersions` is only the minimum Kotlin version, so confirm the DevKit builds the compiler-plugin target for this new version, and add the new Kotlin version to the `samples` matrix in `.github/workflows/quality_checks.yml` by hand."
       ]
     }
   ]
