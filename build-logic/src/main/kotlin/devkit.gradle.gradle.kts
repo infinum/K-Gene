@@ -1,4 +1,7 @@
 import com.infinum.kgene.build.config
+import com.infinum.kgene.build.kgeneCoordinates
+import com.infinum.kgene.build.substituteKgeneArtifacts
+import com.infinum.kgene.build.targetJvm17
 
 plugins {
     kotlin("compiler.plugin.devkit.gradle-plugin")
@@ -6,5 +9,8 @@ plugins {
 
 pluginDevKit {
     config()
-    compilerPlugin("compiler-plugin")
+    compilerPlugin(kgeneCoordinates("kgene-compiler-plugin"))
 }
+
+targetJvm17()
+substituteKgeneArtifacts()

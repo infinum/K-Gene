@@ -9,6 +9,8 @@ pluginDevKit {
     generateTestsEnabled = false
 }
 
+mavenPublishing { coordinates(artifactId = "kgene-compiler-plugin") }
+
 configurations.named("defaultTestDataLibrariesJs") {
-    exclude(group = group.toString(), module = "runtime")
+    exclude(group = group.toString(), module = "kgene-runtime")
 }

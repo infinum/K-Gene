@@ -14,3 +14,5 @@ gradlePlugin {
         }
     }
 }
+
+mavenPublishing { coordinates(artifactId = "kgene-gradle-plugin") }
