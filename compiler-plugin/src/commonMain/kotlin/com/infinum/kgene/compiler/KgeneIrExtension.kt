@@ -33,6 +33,7 @@ import org.jetbrains.kotlin.ir.expressions.IrElseBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrReturn
+import org.jetbrains.kotlin.ir.expressions.IrSetValue
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
 import org.jetbrains.kotlin.ir.expressions.IrWhen
@@ -155,6 +156,13 @@ internal class MutatingTransformer(
         val options = returnValueOptions(returnType, value) + customReturnOptions(returnType, value)
         if (options.isEmpty()) return expression
         expression.value = switchValue(value, returnType, options)
+        return expression
+    }
+
+    override fun visitSetValue(expression: IrSetValue): IrExpression {
+        val original = expression.value
+        expression.transformChildrenVoid(this)
+        if (expression.value !== original) expression.origin = null
         return expression
     }
 

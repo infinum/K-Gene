@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Mutating `x += n`, `x -= n`, `++x` or `--x` on an `Int` local variable no longer crashes the JVM backend (`ClassCastException` in `rewritePrefixIncrDecr`), and mutants of `++x` / `--x` are no longer silently dropped by the backend's increment optimisation.
+
 ## 0.1.0
 
 First release.
