@@ -6,7 +6,18 @@ It works from one compile, so a run doesn't recompile per mutant, and it only ru
 
 ## Install
 
-Apply the Gradle plugin to a Kotlin JVM or multiplatform module:
+K-Gene is published to Maven Central, not to the Gradle Plugin Portal, so add Maven Central to the plugin repositories in `settings.gradle.kts`:
+
+```kotlin
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+```
+
+Then apply the Gradle plugin to a Kotlin JVM or multiplatform module:
 
 ```kotlin
 plugins {
@@ -83,6 +94,8 @@ A `-P` flag always wins over the `kgene { }` value.
 
 The JSON report's `score` is the fraction of mutants the tests detected, from `0` to `1`: `detected / total`. A mutant counts as detected when a test fails or times out. Mutants that no test reaches are reported as `NO_COVERAGE` and count against the score. The console summary and the HTML report also show a covered-only score, which leaves the uncovered mutants out.
 
+A mutant that crashes the test JVM, for example with an `OutOfMemoryError` or a `StackOverflowError`, counts as killed, and the run goes on with the next mutant. Its JSON entry names the error in `killedByError`, which is `null` for every other mutant.
+
 ## Working with an AI agent
 
 The report is built to be read by a coding agent:
@@ -104,7 +117,7 @@ See [docs/versioning.md](docs/versioning.md) for how Kotlin versions are covered
 
 ## Samples
 
-[`samples/basic`](samples/basic) is a Kotlin JVM module with built-in and custom mutants, and [`samples/multiplatform`](samples/multiplatform) is the same idea on a multiplatform module. Publish K-Gene locally with `./gradlew publishToMavenLocal` and run `./gradlew kgeneRun -Pkgene` inside a sample.
+[`samples/basic`](samples/basic) is a Kotlin JVM module with built-in and custom mutants, and [`samples/multiplatform`](samples/multiplatform) is the same idea on a multiplatform module. Publish K-Gene locally with `./gradlew publishToMavenLocal`, then run a sample from the repository root with `./gradlew -p samples/basic kgeneRun -Pkgene`.
 
 ## Documentation
 

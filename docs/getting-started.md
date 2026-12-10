@@ -2,6 +2,20 @@
 
 ## 1. Apply the plugin
 
+K-Gene is published to Maven Central, not to the Gradle Plugin Portal. Add Maven Central to the plugin repositories:
+
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+```
+
+Then apply the plugin:
+
 ```kotlin
 // build.gradle.kts of the module you want to test
 plugins {
@@ -10,7 +24,7 @@ plugins {
 }
 ```
 
-The plugin is on Maven Central and the Gradle Plugin Portal marker resolves through `gradlePluginPortal()` and `mavenCentral()`. To try a local build, run `./gradlew publishToMavenLocal` in the K-Gene repository and add `mavenLocal()` to `pluginManagement { repositories { ... } }`.
+The plugin's runtime library also comes from Maven Central, so the module's own repositories need `mavenCentral()` too. To try a local build, run `./gradlew publishToMavenLocal` in the K-Gene repository and add `mavenLocal()` to both repository lists.
 
 The module needs JUnit 5 or newer tests and Kotlin 2.2.0 or newer.
 

@@ -12,6 +12,8 @@ Verified on a production Kotlin Multiplatform codebase (~3,500 mutants, score wi
 - Gradle plugin `com.infinum.kgene` with the `kgene { }` extension, the `kgeneRun` task and the `-Pkgene` flags. K-Gene is inactive unless the build runs with `-Pkgene`.
 - Runner that executes only the tests covering each mutant and writes `kgene-report.html`, `.md` and `.json`.
 - Custom mutants from `kgene-mutants.json` and replacement functions in `src/kgene/kotlin`.
+- A mutant that crashes the test JVM (`OutOfMemoryError`, `StackOverflowError`) counts as killed instead of ending the run, and the JSON report names the error in `killedByError`.
+- Every mutated module gets its own range of mutant ids, so modules that depend on each other can be mutated in one run.
 - Published artifacts: `kgene-compiler-plugin`, `kgene-runtime`, `kgene-gradle-plugin` and `kgene-runner`.
 
 ### Notes
