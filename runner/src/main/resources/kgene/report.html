@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>kmut mutation report</title>
+<title>K-Gene mutation report</title>
 <style>
   :root {
     --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #e6e6e6; --hover: #f2f6fc;
@@ -95,7 +95,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header><h1>kmut mutation report</h1><span class="sub" id="sub"></span></header>
+  <header><h1>K-Gene mutation report</h1><span class="sub" id="sub"></span></header>
   <section class="tiles" id="tiles"></section>
   <section class="row2">
     <div class="card">
@@ -137,7 +137,7 @@
 </div>
 <div class="tip" id="tip"></div>
 <script>
-const D = /*KMUT_DATA*/null;
+const D = /*KGENE_DATA*/null;
 const STATUS = [
   ["SURVIVED", "Survived", "tests ran the code, none failed"],
   ["NO_COVERAGE", "No coverage", "no test reaches the code"],
@@ -280,7 +280,7 @@ function jump(file, line) {
 const idle = D.tests.filter(t => t.passed && t.kills === 0).sort((a, b) => b.reaches - a.reaches);
 const passing = D.tests.filter(t => t.passed).length;
 $("idlenote").textContent = `${idle.length} of ${passing} passing tests, ${idle.filter(t => t.reaches === 0).length} of which reach no mutated code at all. ` +
-  (D.fullMatrix ? "Every covering test ran against every mutant." : "Runs stop at the first kill, so a test listed here may still catch mutants another test caught first. Rerun with -Pkmut.fullMatrix to be sure.");
+  (D.fullMatrix ? "Every covering test ran against every mutant." : "Runs stop at the first kill, so a test listed here may still catch mutants another test caught first. Rerun with -Pkgene.fullMatrix to be sure.");
 $("idle").innerHTML = `<thead><tr><th>Test</th><th class="num">Reaches</th><th class="num">ms</th></tr></thead><tbody>` +
   idle.map(t => `<tr><td>${esc(t.name)}</td><td class="num">${t.reaches}</td><td class="num">${t.millis}</td></tr>`).join("") + "</tbody>";
 

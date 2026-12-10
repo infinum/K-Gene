@@ -1,8 +1,8 @@
-package io.kmut.runtime
+package io.kgene.runtime
 
 import java.util.BitSet
 
-object KmutState {
+object KgeneState {
     @JvmField
     @Volatile
     var active: Int = -1
@@ -22,8 +22,8 @@ object KmutState {
     }
 }
 
-fun kmutCheck(id: Int): Boolean {
-    if (KmutState.active == id) return true
-    if (KmutState.recording) KmutState.hit(id)
+fun kgeneCheck(id: Int): Boolean {
+    if (KgeneState.active == id) return true
+    if (KgeneState.recording) KgeneState.hit(id)
     return false
 }

@@ -1,6 +1,6 @@
-package io.kmut.runner
+package io.kgene.runner
 
-import io.kmut.runtime.KmutState
+import io.kgene.runtime.KgeneState
 import org.junit.platform.engine.TestExecutionResult
 import org.junit.platform.engine.discovery.ClassNameFilter
 import org.junit.platform.engine.discovery.DiscoverySelectors
@@ -46,12 +46,12 @@ fun main(args: Array<String>) {
         )
     }
     val baseline = timings.measure("baseline run with coverage") { BaselineRecorder(plan).run(launcher) }
-    println("kmut: ${mutants.mutants.size} mutants, ${baseline.tests.size} tests (${baseline.failing.size} failing in baseline)")
+    println("kgene: ${mutants.mutants.size} mutants, ${baseline.tests.size} tests (${baseline.failing.size} failing in baseline)")
 
     val executor = MutantExecutor(options)
     val results = timings.measure("mutant runs") {
         mutants.mutants.mapIndexed { index, mutant ->
-            if (index % 100 == 0) println("kmut: mutant ${index + 1}/${mutants.mutants.size}")
+            if (index % 100 == 0) println("kgene: mutant ${index + 1}/${mutants.mutants.size}")
             executor.run(mutant, baseline)
         }
     }
@@ -160,10 +160,10 @@ private class BaselineRecorder(private val plan: TestPlan) : TestExecutionListen
     private val identifiers = mutableMapOf<String, TestIdentifier>()
 
     fun run(launcher: Launcher): Baseline {
-        KmutState.drainHits()
-        KmutState.recording = true
+        KgeneState.drainHits()
+        KgeneState.recording = true
         launcher.execute(plan, this)
-        KmutState.recording = false
+        KgeneState.recording = false
         return Baseline(
             results.map { (id, result) ->
                 TestInfo(id, describe(identifiers.getValue(id)), result.first, result.second, hitsByTest[id].orEmpty())
@@ -177,13 +177,13 @@ private class BaselineRecorder(private val plan: TestPlan) : TestExecutionListen
     }
 
     override fun executionStarted(identifier: TestIdentifier) {
-        val leftover = KmutState.drainHits()
+        val leftover = KgeneState.drainHits()
         identifier.parentId.ifPresent { parent -> containerHits.getOrPut(parent) { mutableSetOf() }.addAll(leftover.toList()) }
         if (identifier.isTest) started[identifier.uniqueId] = System.nanoTime()
     }
 
     override fun executionFinished(identifier: TestIdentifier, result: TestExecutionResult) {
-        val hits = KmutState.drainHits()
+        val hits = KgeneState.drainHits()
         if (identifier.isTest) {
             identifiers[identifier.uniqueId] = identifier
             hitsByTest.getOrPut(identifier.uniqueId) { mutableSetOf() }.addAll(hits.toList())
@@ -224,7 +224,7 @@ private class MutantExecutor(private val options: Options) {
         var testMillis = 0L
         var testsRun = 0
         var status = Status.SURVIVED
-        KmutState.active = mutant.id
+        KgeneState.active = mutant.id
         try {
             for (test in covering) {
                 testsRun++
@@ -242,7 +242,7 @@ private class MutantExecutor(private val options: Options) {
                 }
             }
         } finally {
-            KmutState.active = -1
+            KgeneState.active = -1
         }
         return MutantResult(mutant, status, killers, covering.size, testsRun, (System.nanoTime() - started) / 1_000_000, testMillis)
     }
@@ -279,5 +279,5 @@ private class MutantExecutor(private val options: Options) {
 
     fun shutdown() = executor.shutdownNow()
 
-    private fun daemon(runnable: Runnable) = Thread(runnable, "kmut-test").apply { isDaemon = true }
+    private fun daemon(runnable: Runnable) = Thread(runnable, "kgene-test").apply { isDaemon = true }
 }

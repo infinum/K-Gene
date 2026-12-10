@@ -1,4 +1,4 @@
-package io.kmut.plugin
+package io.kgene.plugin
 
 import org.jetbrains.kotlin.backend.common.IrElementTransformerVoidWithContext
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
@@ -85,7 +85,7 @@ data class Mutant(
     val note: String = "",
 )
 
-class KmutConfig(
+class KgeneConfig(
     val manifestPath: String,
     val idOffset: Int,
     val excludeCalls: Regex,
@@ -94,13 +94,13 @@ class KmutConfig(
     val rules: List<CustomRule> = emptyList(),
 )
 
-class KmutIrExtension(private val config: KmutConfig) : IrGenerationExtension {
+class KgeneIrExtension(private val config: KgeneConfig) : IrGenerationExtension {
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
         val started = System.nanoTime()
         @Suppress("DEPRECATION")
         val check = pluginContext.referenceFunctions(
-            CallableId(FqName("io.kmut.runtime"), Name.identifier("kmutCheck")),
-        ).singleOrNull() ?: error("kmut: io.kmut.runtime.kmutCheck is not on the compile classpath")
+            CallableId(FqName("io.kgene.runtime"), Name.identifier("kgeneCheck")),
+        ).singleOrNull() ?: error("kgene: io.kgene.runtime.kgeneCheck is not on the compile classpath")
         val mutants = mutableListOf<Mutant>()
         moduleFragment.transformChildrenVoid(MutatingTransformer(pluginContext, moduleFragment, check, mutants, config))
         val millis = (System.nanoTime() - started) / 1_000_000
@@ -193,7 +193,7 @@ private class MutatingTransformer(
     private val moduleFragment: IrModuleFragment,
     private val check: IrSimpleFunctionSymbol,
     private val mutants: MutableList<Mutant>,
-    private val config: KmutConfig,
+    private val config: KgeneConfig,
 ) : IrElementTransformerVoidWithContext() {
     private val builtIns = context.irBuiltIns
     private var nextId = config.idOffset
@@ -460,7 +460,7 @@ private class MutatingTransformer(
         val rule = config.rules.firstOrNull { it.action == CustomAction.REPLACE_ENUM && it.from in names && inScope(it) } ?: return null
         val targetName = rule.to!!.substringAfterLast('.')
         val target = enumClass.declarations.filterIsInstance<IrEnumEntry>().firstOrNull { it.name.asString() == targetName }
-            ?: error("kmut: mutant \"${rule.name}\": ${enumClass.name} has no entry $targetName")
+            ?: error("kgene: mutant \"${rule.name}\": ${enumClass.name} has no entry $targetName")
         rule.sites++
         val id = register(expression, "CUSTOM", rule.name, rule.description)
         return builder(expression).run {
@@ -475,7 +475,7 @@ private class MutatingTransformer(
     }
 
     private fun IrBuilderWithScope.constantOf(type: IrType, text: String, rule: CustomRule): IrExpression {
-        val where = "kmut: mutant \"${rule.name}\""
+        val where = "kgene: mutant \"${rule.name}\""
         return when {
             text == "null" -> if (type.isMarkedNullable()) irNull(type) else error("$where: cannot use null for non-null ${type.classFqName}")
             text == "empty" || text.startsWith("empty") -> emptyCollection(type)?.second?.invoke(this)
@@ -496,7 +496,7 @@ private class MutatingTransformer(
         val referenced = context.referenceFunctions(CallableId(fqName.parent(), fqName.shortName())).map { it.owner }
         val candidates = (referenced + localFunctions[fqName.asString()].orEmpty()).distinct()
         return candidates.firstOrNull { it.parameters.size == arity }?.symbol ?: error(
-            "kmut: mutant \"${rule.name}\": no function ${rule.with} taking $arity parameter(s). " +
+            "kgene: mutant \"${rule.name}\": no function ${rule.with} taking $arity parameter(s). " +
                 "Found: ${candidates.map { f -> f.parameters.joinToString(prefix = "${f.name}(", postfix = ")") { it.type.classFqName?.shortName()?.asString() ?: "?" } }.ifEmpty { listOf("nothing") }}. " +
                 "replaceCall passes every argument of the call in order, receivers first; wrapCall and wrapReturn pass the one value.",
         )

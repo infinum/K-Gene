@@ -1,4 +1,4 @@
-package io.kmut.plugin
+package io.kgene.plugin
 
 import java.io.File
 
@@ -32,16 +32,16 @@ class CustomRule(
 object CustomRules {
     fun read(path: String): List<CustomRule> {
         val file = File(path)
-        if (!file.isFile) error("kmut: rules file $path does not exist")
-        val root = Json.parse(file.readText()) as? Map<*, *> ?: error("kmut: $path must be a JSON object with a \"mutants\" array")
-        val entries = root["mutants"] as? List<*> ?: error("kmut: $path has no \"mutants\" array")
-        return entries.mapIndexed { index, entry -> parseRule(entry as? Map<*, *> ?: error("kmut: mutants[$index] is not an object"), index) }
+        if (!file.isFile) error("kgene: rules file $path does not exist")
+        val root = Json.parse(file.readText()) as? Map<*, *> ?: error("kgene: $path must be a JSON object with a \"mutants\" array")
+        val entries = root["mutants"] as? List<*> ?: error("kgene: $path has no \"mutants\" array")
+        return entries.mapIndexed { index, entry -> parseRule(entry as? Map<*, *> ?: error("kgene: mutants[$index] is not an object"), index) }
     }
 
     private fun parseRule(json: Map<*, *>, index: Int): CustomRule {
         fun text(key: String, source: Map<*, *> = json) = source[key]?.toString()
-        val name = text("name") ?: error("kmut: mutants[$index] needs a \"name\"")
-        val where = "kmut: mutant \"$name\""
+        val name = text("name") ?: error("kgene: mutants[$index] needs a \"name\"")
+        val where = "kgene: mutant \"$name\""
         val actionName = text("action") ?: error("$where needs an \"action\": ${CustomAction.entries.joinToString { it.jsonName }}")
         val action = CustomAction.entries.firstOrNull { it.jsonName == actionName }
             ?: error("$where has unknown action \"$actionName\"; use one of ${CustomAction.entries.joinToString { it.jsonName }}")
@@ -102,7 +102,7 @@ object Json {
 
         fun fail(message: String): Nothing {
             val line = text.substring(0, pos.coerceAtMost(text.length)).count { it == '\n' } + 1
-            error("kmut: invalid JSON in rules file at line $line: $message")
+            error("kgene: invalid JSON in rules file at line $line: $message")
         }
 
         fun skipSpace() {

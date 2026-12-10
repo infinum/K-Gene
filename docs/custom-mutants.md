@@ -1,17 +1,17 @@
 # Custom mutants
 
-A custom mutant is a change you expect the tests to catch, written down with a name and the reason it matters. kmut compiles each one into the module next to the built-in mutants and reports it in the **Custom mutants** card.
+A custom mutant is a change you expect the tests to catch, written down with a name and the reason it matters. K-Gene compiles each one into the module next to the built-in mutants and reports it in the **Custom mutants** card.
 
 ## Where the files go
 
 | File | Default location | Override |
 |---|---|---|
-| Rules | `<module>/kmut-mutants.json` | `-Pkmut.rules=<path>` |
-| Replacement functions (optional) | `<module>/src/kmut/kotlin` | `-Pkmut.customSources=<dir>` |
+| Rules | `<module>/kgene-mutants.json` | `-Pkgene.rules=<path>` |
+| Replacement functions (optional) | `<module>/src/kgene/kotlin` | `-Pkgene.customSources=<dir>` |
 
-The replacement folder is added to the module's `jvmMain` sources only during a kmut run, so the functions can use the module's `internal` types and never ship.
+The replacement folder is added to the module's `jvmMain` sources only during a K-Gene run, so the functions can use the module's `internal` types and never ship.
 
-Run only the custom mutants with `-Pkmut.operators=CUSTOM`. Add `-Pkmut.fullMatrix` to see every test that catches each one.
+Run only the custom mutants with `-Pkgene.operators=CUSTOM`. Add `-Pkgene.fullMatrix` to see every test that catches each one.
 
 ## Rule format
 
@@ -24,7 +24,7 @@ Run only the custom mutants with `-Pkmut.operators=CUSTOM`. Add `-Pkmut.fullMatr
       "target": { "module": ":sdk:domain:logic", "package": "com.example.**", "class": "PaymentApiImpl", "function": "validate*" },
       "action": "wrapCall",
       "call": "**.maxCashTransactionLimit",
-      "with": "com.example.kmut.onePennyMore"
+      "with": "com.example.kgene.onePennyMore"
     }
   ]
 }
@@ -58,7 +58,7 @@ Run only the custom mutants with `-Pkmut.operators=CUSTOM`. Add `-Pkmut.fullMatr
 Plain top-level Kotlin functions in the custom sources folder:
 
 ```kotlin
-package com.example.kmut
+package com.example.kgene
 
 internal fun onePennyMore(limit: BigDecimal): BigDecimal = limit + "0.01".toBigDecimal()
 internal fun noCashRounding(amount: BigDecimal, denomination: BigDecimal, mode: RoundingMode): BigDecimal = amount
@@ -67,4 +67,4 @@ internal fun noCashRounding(amount: BigDecimal, denomination: BigDecimal, mode: 
 ## When a rule is wrong
 
 - **A rule that names a missing or mismatched function fails the compile** with the rule's name, the signatures it found and how arguments are passed.
-- **A rule that matches no code** shows "matched no code" in the report. The manifest records the site count for every rule (`#rule=` lines in `build/kmut/mutants.tsv`).
+- **A rule that matches no code** shows "matched no code" in the report. The manifest records the site count for every rule (`#rule=` lines in `build/kgene/mutants.tsv`).

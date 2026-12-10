@@ -1,5 +1,5 @@
 def props = gradle.startParameter.projectProperties
-def modules = (props['kmut'] ?: '').split(',').collect { it.trim() }.findAll { it }
+def modules = (props['kgene'] ?: '').split(',').collect { it.trim() }.findAll { it }
 if (modules.isEmpty()) return
 
 def home = buildscript.sourceFile.parentFile
@@ -12,32 +12,32 @@ gradle.allprojects { p ->
     p.plugins.withId('org.jetbrains.kotlin.multiplatform') {
         p.kotlin.targets.matching { it.platformType.name() == 'jvm' }.all { t ->
             def cap = t.name.capitalize()
-            def kmutDir = new File(p.buildDir, 'kmut')
-            def manifest = new File(kmutDir, 'mutants.tsv')
+            def kgeneDir = new File(p.buildDir, 'kgene')
+            def manifest = new File(kgeneDir, 'mutants.tsv')
             p.dependencies.add("kotlinCompilerPluginClasspath${cap}Main", p.files(pluginJar))
             p.dependencies.add("${t.name}MainImplementation", p.files(runtimeJar))
-            def rulesFile = props['kmut.rules'] ? new File(props['kmut.rules']) : new File(p.projectDir, 'kmut-mutants.json')
-            def customSources = props['kmut.customSources'] ? new File(props['kmut.customSources']) : new File(p.projectDir, 'src/kmut/kotlin')
+            def rulesFile = props['kgene.rules'] ? new File(props['kgene.rules']) : new File(p.projectDir, 'kgene-mutants.json')
+            def customSources = props['kgene.customSources'] ? new File(props['kgene.customSources']) : new File(p.projectDir, 'src/kgene/kotlin')
             if (customSources.isDirectory()) p.kotlin.sourceSets.getByName("${t.name}Main").kotlin.srcDir(customSources)
             def main = t.compilations.getByName('main')
             main.compileTaskProvider.configure { task ->
-                task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:manifest=${manifest.absolutePath}".toString()])
-                task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:module=${p.path}".toString()])
+                task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kgene:manifest=${manifest.absolutePath}".toString()])
+                task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kgene:module=${p.path}".toString()])
                 if (rulesFile.isFile()) {
-                    task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:rules=${rulesFile.absolutePath}".toString()])
+                    task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kgene:rules=${rulesFile.absolutePath}".toString()])
                     task.inputs.file(rulesFile)
                 }
                 ['excludeCalls', 'excludeFunctions'].each { option ->
-                    def value = props["kmut.${option}".toString()]
-                    if (value) task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:${option}=${value}".toString()])
+                    def value = props["kgene.${option}".toString()]
+                    if (value) task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kgene:${option}=${value}".toString()])
                 }
                 task.outputs.upToDateWhen { false }
             }
             def test = t.compilations.getByName('test')
-            p.tasks.register('kmutRun', JavaExec) { task ->
+            p.tasks.register('kgeneRun', JavaExec) { task ->
                 task.group = 'verification'
-                task.description = 'Runs kmut mutation testing on the jvm target'
-                task.mainClass.set('io.kmut.runner.MainKt')
+                task.description = 'Runs kgene mutation testing on the jvm target'
+                task.mainClass.set('io.kgene.runner.MainKt')
                 task.classpath = p.files(runnerJar, runtimeJar) + test.output.allOutputs + test.runtimeDependencyFiles
                 task.dependsOn(test.output.allOutputs, test.runtimeDependencyFiles)
                 task.maxHeapSize = '3g'
@@ -48,14 +48,14 @@ gradle.allprojects { p ->
                     def version = engine?.moduleVersion?.id?.version ?: '1.10.1'
                     def launcher = p.configurations.detachedConfiguration(p.dependencies.create("org.junit.platform:junit-platform-launcher:${version}"))
                     task.classpath = task.classpath + launcher
-                    def a = ['--manifest', manifest.absolutePath, '--report-dir', new File(kmutDir, 'report').absolutePath,
+                    def a = ['--manifest', manifest.absolutePath, '--report-dir', new File(kgeneDir, 'report').absolutePath,
                              '--project-dir', p.rootDir.absolutePath, '--module', p.path, '--test-root'] + test.output.classesDirs.files.collect { it.absolutePath }
-                    if (props['kmut.classes']) a += ['--classes', props['kmut.classes']]
-                    if (props['kmut.timeoutFloor']) a += ['--timeout-floor', props['kmut.timeoutFloor']]
-                    if (props['kmut.operators']) a += ['--operators', props['kmut.operators']]
-                    if (props.containsKey('kmut.fullMatrix')) a += ['--full-matrix']
+                    if (props['kgene.classes']) a += ['--classes', props['kgene.classes']]
+                    if (props['kgene.timeoutFloor']) a += ['--timeout-floor', props['kgene.timeoutFloor']]
+                    if (props['kgene.operators']) a += ['--operators', props['kgene.operators']]
+                    if (props.containsKey('kgene.fullMatrix')) a += ['--full-matrix']
                     task.args = a
-                    println "kmut: junit-platform ${version}"
+                    println "kgene: junit-platform ${version}"
                 }
             }
         }

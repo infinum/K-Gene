@@ -1,4 +1,4 @@
-package io.kmut.runner
+package io.kgene.runner
 
 import java.io.File
 
@@ -14,21 +14,21 @@ class Report(
     private val covered = results.size - counts.getValue(Status.NO_COVERAGE)
 
     fun summaryLine() =
-        "kmut: score ${percent(detected, results.size)} (covered-only ${percent(detected, covered)}), " +
+        "kgene: score ${percent(detected, results.size)} (covered-only ${percent(detected, covered)}), " +
             "${results.size} mutants, ${counts.getValue(Status.SURVIVED)} survived, " +
-            "${counts.getValue(Status.NO_COVERAGE)} no coverage; report ${File(options.reportDir, "kmut-report.html")}"
+            "${counts.getValue(Status.NO_COVERAGE)} no coverage; report ${File(options.reportDir, "kgene-report.html")}"
 
     fun write() {
         options.reportDir.mkdirs()
-        File(options.reportDir, "kmut-report.md").writeText(markdown())
+        File(options.reportDir, "kgene-report.md").writeText(markdown())
         val data = json()
-        File(options.reportDir, "kmut-report.json").writeText(data)
-        val template = Report::class.java.getResource("/kmut/report.html")!!.readText()
-        File(options.reportDir, "kmut-report.html").writeText(template.replace("/*KMUT_DATA*/null", data.replace("</", "<\\/")))
+        File(options.reportDir, "kgene-report.json").writeText(data)
+        val template = Report::class.java.getResource("/kgene/report.html")!!.readText()
+        File(options.reportDir, "kgene-report.html").writeText(template.replace("/*KGENE_DATA*/null", data.replace("</", "<\\/")))
     }
 
     private fun markdown() = buildString {
-        appendLine("# kmut mutation report")
+        appendLine("# K-Gene mutation report")
         appendLine()
         appendLine("| | |")
         appendLine("|---|---|")
