@@ -240,7 +240,7 @@ Port `kgene.init.gradle` into the plugin, then delete the init script.
 ### Task 7: Neutral samples
 
 **Files:**
-- Delete: `examples/client/`
+- Delete: the old client example
 - Create:
   - `samples/basic/{settings,build}.gradle.kts`
   - `samples/basic/src/main/kotlin/com/infinum/kgene/sample/invoice/{Money.kt,Invoice.kt,Discount.kt,Tax.kt}`
@@ -312,6 +312,6 @@ Port `kgene.init.gradle` into the plugin, then delete the init script.
 **Files:** none in this repo.
 
 - [ ] **Step 1:** Run `./gradlew publishToMavenLocal`.
-- [ ] **Step 2:** In a throwaway client project worktree (never the main checkout), add `mavenLocal()` to `pluginManagement`. Apply `id("com.infinum.kgene") version "0.1.0"` to `:sdk:domain:logic`, and copy the POC's rules there (`git show poc:examples/client/...`).
+- [ ] **Step 2:** In a throwaway real-world project worktree (never the main checkout), add `mavenLocal()` to `pluginManagement`. Apply `id("com.infinum.kgene") version "0.1.0"` to `:sdk:domain:logic`, and copy the POC's rules there (`git show poc:` for the old client example).
 - [ ] **Step 3:** Run `./gradlew :sdk:domain:logic:kgeneRun -Pkgene`. Expected: the score is within 1 point of the POC's last run (88.4%, 3,547 mutants, 15 custom), and the HTML report opens.
 - [ ] **Step 4:** Remove the worktree. Write the result in the CHANGELOG under "Verified on" without naming the client.

@@ -1,3 +1,5 @@
+import org.gradle.api.publish.maven.tasks.AbstractPublishToMaven
+
 plugins {
     id("devkit.gradle")
 }
@@ -9,3 +11,5 @@ dependencies {
 tasks.withType<Test>().configureEach {
     dependsOn(":runner:installForFunctionalTest")
 }
+
+tasks.withType<AbstractPublishToMaven>().configureEach { enabled = false }

@@ -1,0 +1,68 @@
+// Publishing via the vanniktech maven-publish plugin, shared by every published module
+// (including the runtime and gradle-plugin included builds, which cannot see root scripts
+// and so apply this file by relative path). Configuration comes from gradle.properties:
+// GROUP/VERSION_NAME at the repository root, POM_ARTIFACT_ID/POM_NAME/POM_DESCRIPTION in
+// each module's own gradle.properties.
+//
+// Deploy: ./gradlew publishToMavenCentral (upload, then release manually at
+// central.sonatype.com/publishing) or ./gradlew publishAndReleaseToMavenCentral.
+import java.util.Properties
+
+apply plugin: "com.vanniktech.maven.publish"
+
+def repositoryProperties = new Properties()
+def repositoryRoot = rootDir
+while (!new File(repositoryRoot, "build-logic-settings").isDirectory()) {
+    repositoryRoot = repositoryRoot.parentFile
+}
+new File(repositoryRoot, "gradle.properties").withReader { repositoryProperties.load(it) }
+
+// Central Portal credentials, mapped from the environment variable names used for
+// deployment (portal user tokens).
+System.getenv("SONATYPE_USERNAME")?.with { project.ext.mavenCentralUsername = it }
+System.getenv("SONATYPE_PASS")?.with { project.ext.mavenCentralPassword = it }
+
+mavenPublishing {
+    // The root mavenCentralPublishing property already does this, but included builds do
+    // not read the root gradle.properties.
+    if (!project.hasProperty("mavenCentralPublishing")) {
+        publishToMavenCentral()
+    }
+
+    // Central requires signatures, but local runs publish to Maven local without a
+    // signing key, so only sign when one is configured.
+    if (project.findProperty("signing.keyId") != null ||
+        project.findProperty("signingInMemoryKey") != null) {
+        signAllPublications()
+    }
+
+    pom {
+        name = project.findProperty("POM_NAME")
+        description = project.findProperty("POM_DESCRIPTION")
+        url = repositoryProperties.getProperty("POM_URL")
+        inceptionYear = repositoryProperties.getProperty("POM_INCEPTION_YEAR")
+        organization {
+            name = repositoryProperties.getProperty("POM_DEVELOPER_NAME")
+            url = repositoryProperties.getProperty("POM_DEVELOPER_URL")
+        }
+        licenses {
+            license {
+                name = repositoryProperties.getProperty("POM_LICENSE_NAME")
+                url = repositoryProperties.getProperty("POM_LICENSE_URL")
+                distribution = repositoryProperties.getProperty("POM_LICENSE_DIST")
+            }
+        }
+        developers {
+            developer {
+                id = repositoryProperties.getProperty("POM_DEVELOPER_ID")
+                name = repositoryProperties.getProperty("POM_DEVELOPER_NAME")
+                url = repositoryProperties.getProperty("POM_DEVELOPER_URL")
+            }
+        }
+        scm {
+            url = repositoryProperties.getProperty("POM_SCM_URL")
+            connection = repositoryProperties.getProperty("POM_SCM_CONNECTION")
+            developerConnection = repositoryProperties.getProperty("POM_SCM_DEV_CONNECTION")
+        }
+    }
+}

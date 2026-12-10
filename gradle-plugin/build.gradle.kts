@@ -2,6 +2,8 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     id("devkit.gradle")
     alias(libs.plugins.gradle.maven.publish)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.detekt)
     alias(libs.plugins.tapmoc)
 }
 
@@ -33,4 +35,6 @@ dependencies {
 
 tasks.test { useJUnitPlatform() }
 
-mavenPublishing { coordinates(artifactId = "kgene-gradle-plugin") }
+apply(from = "../gradle/maven-publish.gradle")
+apply(from = "../gradle/dokka.gradle")
+apply(from = "../gradle/detekt.gradle")

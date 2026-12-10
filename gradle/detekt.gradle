@@ -1,0 +1,20 @@
+import org.gradle.api.artifacts.VersionCatalogsExtension
+
+apply plugin: "io.gitlab.arturbosch.detekt"
+
+def repositoryRoot = rootDir
+while (!new File(repositoryRoot, "build-logic-settings").isDirectory()) {
+    repositoryRoot = repositoryRoot.parentFile
+}
+
+detekt {
+    config.setFrom(files(
+        "${repositoryRoot}/config/detekt/detekt.yml",
+        "${repositoryRoot}/config/detekt/detekt-explicit-api.yml",
+    ))
+    source.setFrom(files("src/main/kotlin", "src/commonMain/kotlin", "src/jvmMain/kotlin"))
+}
+
+dependencies {
+    detektPlugins(project.extensions.getByType(VersionCatalogsExtension).named("libs").findLibrary("detekt-formatting").get())
+}

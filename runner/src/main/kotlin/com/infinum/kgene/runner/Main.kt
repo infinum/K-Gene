@@ -1,15 +1,14 @@
 package com.infinum.kgene.runner
 
-import com.infinum.kgene.runtime.KgeneState
+import kotlin.system.exitProcess
+import org.junit.platform.commons.PreconditionViolationException
 import org.junit.platform.engine.discovery.ClassNameFilter
 import org.junit.platform.engine.discovery.DiscoverySelectors
-import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder
-import org.junit.platform.launcher.core.LauncherFactory
-import org.junit.platform.commons.PreconditionViolationException
 import org.junit.platform.launcher.Launcher
 import org.junit.platform.launcher.LauncherDiscoveryRequest
 import org.junit.platform.launcher.TestPlan
-import kotlin.system.exitProcess
+import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder
+import org.junit.platform.launcher.core.LauncherFactory
 
 internal const val NO_ENGINE_MESSAGE = "kgene: no JUnit Platform engine found on the test classpath"
 

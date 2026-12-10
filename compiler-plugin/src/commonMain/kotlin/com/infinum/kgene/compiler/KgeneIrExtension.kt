@@ -1,5 +1,7 @@
 package com.infinum.kgene.compiler
 
+import java.io.File
+import java.security.MessageDigest
 import org.jetbrains.kotlin.backend.common.IrElementTransformerVoidWithContext
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -42,8 +44,6 @@ import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
-import java.io.File
-import java.security.MessageDigest
 
 internal class KgeneConfig(
     val manifestPath: String,

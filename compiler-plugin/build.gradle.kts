@@ -2,6 +2,8 @@ plugins {
     id("devkit.compiler")
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.gradle.maven.publish)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.detekt)
 }
 
 pluginDevKit {
@@ -10,7 +12,9 @@ pluginDevKit {
     generateTestsClass = "com.infinum.kgene.compiler.GenerateTestsKt"
 }
 
-mavenPublishing { coordinates(artifactId = "kgene-compiler-plugin") }
+apply(from = "../gradle/maven-publish.gradle")
+apply(from = "../gradle/dokka.gradle")
+apply(from = "../gradle/detekt.gradle")
 
 configurations.named("defaultTestDataLibrariesJs") {
     exclude(group = group.toString(), module = "kgene-runtime")

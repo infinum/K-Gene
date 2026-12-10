@@ -177,11 +177,17 @@ internal fun MutatingTransformer.returnValueOptions(type: IrType, value: IrExpre
     return when {
         type.isBoolean() -> listOf(ValueOption("RETURN_VALUE", "return !value") { get -> not(get()) })
         type.isInt() || type.isLong() || type.isShort() || type.isByte() || type.isDouble() || type.isFloat() ->
-            if (constant == 0 || constant == 0L || constant == 0.0 || constant == 0f) emptyList() else
+            if (constant == 0 || constant == 0L || constant == 0.0 || constant == 0f) {
+                emptyList()
+            } else {
                 listOf(ValueOption("RETURN_VALUE", "return 0") { zeroOf(type) })
+            }
         type.isString() -> if (constant == "") emptyList() else listOf(ValueOption("RETURN_VALUE", "return \"\"") { irString("") })
-        type.isMarkedNullable() -> if (value is IrConst && constant == null) emptyList() else
+        type.isMarkedNullable() -> if (value is IrConst && constant == null) {
+            emptyList()
+        } else {
             listOf(ValueOption("RETURN_VALUE", "return null") { irNull(type) })
+        }
         isEmptyFactoryCall(value) -> emptyList()
         else -> context.emptyCollection(type)?.let { (description, factory) ->
             listOf(ValueOption("RETURN_VALUE", description) { _ -> factory(this) })

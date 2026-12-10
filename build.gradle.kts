@@ -9,3 +9,12 @@ tasks.named("publishToMavenLocal") {
         gradle.includedBuild("gradle-plugin").task(":publishToMavenLocal"),
     )
 }
+
+listOf("detekt", "dokkaGenerate").forEach { taskName ->
+    tasks.register(taskName) {
+        dependsOn(
+            gradle.includedBuild("runtime").task(":$taskName"),
+            gradle.includedBuild("gradle-plugin").task(":$taskName"),
+        )
+    }
+}

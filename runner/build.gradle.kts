@@ -4,6 +4,8 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.gradle.maven.publish)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.detekt)
 }
 
 kotlin {
@@ -43,4 +45,6 @@ tasks.test {
     systemProperty("kgene.fixture.classes", fixture.output.classesDirs.asPath)
 }
 
-mavenPublishing { coordinates(artifactId = "kgene-runner") }
+apply(from = "../gradle/maven-publish.gradle")
+apply(from = "../gradle/dokka.gradle")
+apply(from = "../gradle/detekt.gradle")

@@ -64,10 +64,11 @@ private const val JUNIT_PLATFORM_GROUP = "org.junit.platform"
 private fun Project.isSelected(): Boolean = selectedModules(providers.gradleProperty("kgene").orNull).includes(path)
 
 private fun requireSupportedKotlin(kotlinVersion: String) {
-    if (KotlinToolingVersion(kotlinVersion) < KotlinToolingVersion(BuildConfig.MINIMUM_KOTLIN_VERSION))
+    if (KotlinToolingVersion(kotlinVersion) < KotlinToolingVersion(BuildConfig.MINIMUM_KOTLIN_VERSION)) {
         throw GradleException(
             "K-Gene needs Kotlin ${BuildConfig.MINIMUM_KOTLIN_VERSION} or newer, but this build uses Kotlin $kotlinVersion.",
         )
+    }
 }
 
 private fun Project.mutatedTargets(): List<KotlinTarget> =
@@ -85,12 +86,13 @@ private fun Project.configureMultiplatformTargets(settings: KgeneSettings) {
         return
     }
     val perTarget = targets.map { configureMutatedTarget(it, settings, RUN_TASK_NAME + it.name.replaceFirstChar(Char::uppercaseChar)) }
-    if (perTarget.isNotEmpty())
+    if (perTarget.isNotEmpty()) {
         tasks.register(RUN_TASK_NAME) { task ->
             task.group = "verification"
             task.description = "Runs K-Gene mutation testing against the tests of every JVM target."
             task.dependsOn(perTarget)
         }
+    }
 }
 
 private fun Project.configureMutatedTarget(target: KotlinTarget, settings: KgeneSettings, taskName: String): TaskProvider<KgeneRunTask> {

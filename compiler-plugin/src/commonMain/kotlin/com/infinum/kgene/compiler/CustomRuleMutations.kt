@@ -145,7 +145,10 @@ private fun MutatingTransformer.resolveFunction(rule: CustomRule, arity: Int): I
     val candidates = (referenced + localFunctions[fqName.asString()].orEmpty()).distinct()
     return candidates.firstOrNull { it.parameters.size == arity }?.symbol ?: error(
         "kgene: mutant \"${rule.name}\": no function ${rule.with} taking $arity parameter(s). " +
-            "Found: ${candidates.map { f -> f.parameters.joinToString(prefix = "${f.name}(", postfix = ")") { it.type.classFqName?.shortName()?.asString() ?: "?" } }.ifEmpty { listOf("nothing") }}. " +
+            "Found: ${
+                candidates.map { f -> f.parameters.joinToString(prefix = "${f.name}(", postfix = ")") { it.type.classFqName?.shortName()?.asString() ?: "?" } }
+                    .ifEmpty { listOf("nothing") }
+            }. " +
             "replaceCall passes every argument of the call in order, receivers first; wrapCall and wrapReturn pass the one value.",
     )
 }

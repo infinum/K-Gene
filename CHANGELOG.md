@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
+
+First release.
+
+### Added
+
+- Kotlin compiler plugin that inserts switchable mutants, with the operators listed in the README, for Kotlin 2.2.0 and newer.
+- Gradle plugin `com.infinum.kgene` with the `kgene { }` extension, the `kgeneRun` task and the `-Pkgene` flags. K-Gene is inactive unless the build runs with `-Pkgene`.
+- Runner that executes only the tests covering each mutant and writes `kgene-report.html`, `.md` and `.json`.
+- Custom mutants from `kgene-mutants.json` and replacement functions in `src/kgene/kotlin`.
+- Published artifacts: `kgene-compiler-plugin`, `kgene-runtime`, `kgene-gradle-plugin` and `kgene-runner`.
 
 ### Notes
 

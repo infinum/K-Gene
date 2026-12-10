@@ -1,0 +1,8 @@
+apply plugin: "org.jetbrains.dokka"
+apply plugin: "org.jetbrains.dokka-javadoc"
+
+dokka {
+    dokkaPublications.named("javadoc") {
+        outputDirectory.set(layout.buildDirectory.dir("javadoc"))
+    }
+}

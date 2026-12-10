@@ -90,8 +90,11 @@ internal class Report(
         val killers = results.flatMap { it.killedBy }.toSet()
         val idle = baseline.tests.filter { it.passed && it.name !in killers }
         appendLine(
-            if (options.fullMatrix) "Every covering test ran against every mutant, so these tests detected no mutant." else
-                "Runs stopped at the first kill, so a test listed here may still kill mutants another test killed first. Use --full-matrix to be sure.",
+            if (options.fullMatrix) {
+                "Every covering test ran against every mutant, so these tests detected no mutant."
+            } else {
+                "Runs stopped at the first kill, so a test listed here may still kill mutants another test killed first. Use --full-matrix to be sure."
+            },
         )
         appendLine()
         appendLine("${idle.size} of ${baseline.tests.count { it.passed }} passing tests. ${idle.count { it.coverage.isEmpty() }} of them reach no mutated code at all.")

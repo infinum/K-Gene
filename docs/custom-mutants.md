@@ -1,17 +1,25 @@
 # Custom mutants
 
-A custom mutant is a change you expect the tests to catch, written down with a name and the reason it matters. K-Gene compiles each one into the module next to the built-in mutants and reports it in the **Custom mutants** card.
+A custom mutant is a change you expect the tests to catch, written down with a name and the reason it matters. K-Gene compiles each one into the module next to the built-in mutants and reports it with the `CUSTOM` operator, so it shows up in the **Custom mutants** card of the HTML report.
 
-## Where the files go
+The [`samples/basic`](../samples/basic) module has a complete working set: `kgene-mutants.json` for the rules and `src/kgene/kotlin` for the replacement functions.
 
-| File | Default location | Override |
-|---|---|---|
-| Rules | `<module>/kgene-mutants.json` | `-Pkgene.rules=<path>` |
-| Replacement functions (optional) | `<module>/src/kgene/kotlin` | `-Pkgene.customSources=<dir>` |
+## Setup
 
-The replacement folder is added to the module's `jvmMain` sources only during a K-Gene run, so the functions can use the module's `internal` types and never ship.
+Apply the Gradle plugin (`id("com.infinum.kgene")`) and put the files in the module that holds the code to mutate:
 
-Run only the custom mutants with `-Pkgene.operators=CUSTOM`. Add `-Pkgene.fullMatrix` to see every test that catches each one.
+| File | Default location | `kgene { }` | `-P` override |
+|---|---|---|---|
+| Rules | `<module>/kgene-mutants.json` | `rules = layout.projectDirectory.file("...")` | `-Pkgene.rules=<path>` |
+| Replacement functions (optional) | `<module>/src/kgene/kotlin` | `customSources = layout.projectDirectory.dir("...")` | `-Pkgene.customSources=<dir>` |
+
+The replacement folder is added to the module's main (or `jvmMain`) sources only during a K-Gene run (`-Pkgene`), so the functions can use the module's `internal` types and never ship.
+
+```
+./gradlew kgeneRun -Pkgene -Pkgene.operators=CUSTOM
+```
+
+`-Pkgene.operators=CUSTOM` runs only the custom mutants. Add `-Pkgene.fullMatrix` to see every test that catches each one.
 
 ## Rule format
 
@@ -21,10 +29,10 @@ Run only the custom mutants with `-Pkgene.operators=CUSTOM`. Add `-Pkgene.fullMa
     {
       "name": "Cash limit one penny higher",
       "description": "A cash payment one penny over the limit must be rejected.",
-      "target": { "module": ":sdk:domain:logic", "package": "com.example.**", "class": "PaymentApiImpl", "function": "validate*" },
+      "target": { "module": ":billing", "package": "com.example.billing.**", "class": "PaymentValidator", "function": "validate*" },
       "action": "wrapCall",
-      "call": "**.maxCashTransactionLimit",
-      "with": "com.example.kgene.onePennyMore"
+      "call": "**.maxCashLimit",
+      "with": "com.example.billing.kgene.onePennyMore"
     }
   ]
 }
@@ -55,10 +63,10 @@ Run only the custom mutants with `-Pkgene.operators=CUSTOM`. Add `-Pkgene.fullMa
 
 ## Replacement functions
 
-Plain top-level Kotlin functions in the custom sources folder:
+Plain top-level Kotlin functions in the custom sources folder, see `samples/basic/src/kgene/kotlin` for working ones:
 
 ```kotlin
-package com.example.kgene
+package com.example.billing.kgene
 
 internal fun onePennyMore(limit: BigDecimal): BigDecimal = limit + "0.01".toBigDecimal()
 internal fun noCashRounding(amount: BigDecimal, denomination: BigDecimal, mode: RoundingMode): BigDecimal = amount

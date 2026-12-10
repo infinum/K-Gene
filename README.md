@@ -1,0 +1,122 @@
+# K-Gene
+
+K-Gene is mutation testing for Kotlin. A compiler plugin inserts small, switchable changes ("mutants") into your code at compile time, and a runner executes your tests against each one. A mutant that no test notices is a **survivor**, and each survivor points at a behaviour your tests don't pin down.
+
+It works from one compile, so a run doesn't recompile per mutant, and it only runs the tests that actually reach a mutant.
+
+## Install
+
+Apply the Gradle plugin to a Kotlin JVM or multiplatform module:
+
+```kotlin
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("com.infinum.kgene") version "0.1.0"
+}
+```
+
+Then run it:
+
+```
+./gradlew kgeneRun -Pkgene
+```
+
+K-Gene does nothing unless the build runs with `-Pkgene`, so normal builds and releases are never mutated.
+
+- `-Pkgene` selects every module that applies the plugin.
+- `-Pkgene=:domain,:data` selects only those modules.
+
+The report lands in `<module>/build/kgene/report/` as `kgene-report.html`, `kgene-report.md` and `kgene-report.json`. For multiplatform modules with more than one JVM target, each target gets its own folder under `build/kgene/<target>/` and its own `kgeneRun<Target>` task.
+
+## Configuration
+
+Everything is optional.
+
+```kotlin
+kgene {
+    operators = "MATH|NEGATE_.*"
+    fullMatrix = false
+    timeoutFloor = 2_000
+    excludeCalls = listOf("com\\.example\\.Logger\\..*")
+    excludeFunctions = listOf("com\\.example\\..*\\.toString")
+    rules = layout.projectDirectory.file("kgene-mutants.json")
+    customSources = layout.projectDirectory.dir("src/kgene/kotlin")
+}
+```
+
+| `kgene { }` | `-P` override | Default | What it does |
+|---|---|---|---|
+| `operators` | `-Pkgene.operators=<regex>` | all | Runs only the operators whose name matches the regular expression. |
+| `fullMatrix` | `-Pkgene.fullMatrix[=true]` | `false` | Runs every covering test for each mutant to list all the tests that catch it, instead of stopping at the first. |
+| `timeoutFloor` | `-Pkgene.timeoutFloor=<ms>` | `2000` | Minimum time a mutant may run before it counts as timed out. |
+| `excludeCalls` | `-Pkgene.excludeCalls=<regex>` | none | Regular expressions for fully qualified callees whose calls are never removed by `REMOVE_CALL`. Logging and printing calls are excluded by default, and setting this replaces that default. |
+| `excludeFunctions` | `-Pkgene.excludeFunctions=<regex>` | none | Regular expressions for fully qualified functions that are never mutated. |
+| `rules` | `-Pkgene.rules=<path>` | `kgene-mutants.json` | JSON file of [custom mutants](docs/custom-mutants.md). |
+| `customSources` | `-Pkgene.customSources=<dir>` | `src/kgene/kotlin` | Replacement functions used by custom mutants. |
+| | `-Pkgene.classes=<regex>` | all | Runs only the test classes whose fully qualified name matches the regular expression. |
+
+A `-P` flag always wins over the `kgene { }` value.
+
+## Operators
+
+| Operator | What it changes |
+|---|---|
+| `CONDITIONAL_BOUNDARY_OR_NEGATE` | A comparison to its neighbours: `<` to `<=` or `>=`, `<=` to `<` or `>`, and so on. |
+| `NEGATE_EQUALITY` | `==` to `!=`. |
+| `NEGATE_CONDITIONAL` | `if (c)` to `if (!c)`. |
+| `REMOVE_NEGATION` | `!x` to `x`. |
+| `LOGICAL` | `&&` to `\|\|` and `\|\|` to `&&`. |
+| `MATH` | `plus`/`minus`, `times`/`div` and `inc`/`dec` swapped. |
+| `SWAP_FUNCTION` | A function for its opposite: `first`/`last`, `min`/`max`, `take`/`drop`, `sorted`/`sortedDescending`, `startsWith`/`endsWith`, and similar pairs. |
+| `RETURN_VALUE` | A returned value to `!value`, `0`, `""`, `null` or an empty collection. |
+| `REMOVE_CALL` | A call made as a statement (a `Unit` call) is skipped. |
+| `DROP_CALL` | A call that returns its input unchanged is dropped: `abs()`, `negate()`, `trim()`, `distinct()`, `reversed()`, `stripTrailingZeros()`. |
+| `SKIP_WHEN_BRANCH` | A `when` branch is skipped. |
+| `NULL_PATH` | `?:` always takes its default, and `?.` treats its receiver as null. |
+| `ROUNDING_MODE` | A `RoundingMode` entry to its neighbour, such as `HALF_UP` to `HALF_DOWN` or `CEILING` to `FLOOR`. |
+| `SCALE` | The scale argument of `setScale`, `divide`, `round` and similar calls plus one. |
+| `COPY_FIELD` | An argument dropped from a data class `copy()`. |
+| `SWAP_ARGUMENTS` | Two neighbouring arguments of the same type swapped. |
+| `CUSTOM` | Your own [custom mutants](docs/custom-mutants.md). |
+
+## Reading the score
+
+The JSON report's `score` is the fraction of mutants the tests detected, from `0` to `1`: `detected / total`. A mutant counts as detected when a test fails or times out. Mutants that no test reaches are reported as `NO_COVERAGE` and count against the score. The console summary and the HTML report also show a covered-only score, which leaves the uncovered mutants out.
+
+## Working with an AI agent
+
+The report is built to be read by a coding agent:
+
+1. Run `./gradlew kgeneRun -Pkgene`.
+2. Read `build/kgene/report/kgene-report.json`. Every entry in `mutants` has a `status`, the `file` and `line`, the `code` snippet, the `change` that was made and a `note`. The ones to work on have `"status": "SURVIVED"`.
+3. For each survivor, write a test that fails when that change is made. `NO_COVERAGE` mutants need a test that reaches the code at all.
+4. Run it again and confirm the survivors are gone.
+
+## Support
+
+| | Supported |
+|---|---|
+| Kotlin | 2.2.0 or newer, tested through 2.5.0 |
+| Gradle | 9.2 or newer |
+| JDK | 17 or newer |
+
+See [docs/versioning.md](docs/versioning.md) for how Kotlin versions are covered.
+
+## Samples
+
+[`samples/basic`](samples/basic) is a Kotlin JVM module with built-in and custom mutants, and [`samples/multiplatform`](samples/multiplatform) is the same idea on a multiplatform module. Publish K-Gene locally with `./gradlew publishToMavenLocal` and run `./gradlew kgeneRun -Pkgene` inside a sample.
+
+## Documentation
+
+- [Getting started](docs/getting-started.md)
+- [Custom mutants](docs/custom-mutants.md)
+- [Versioning](docs/versioning.md)
+- [Changelog](CHANGELOG.md)
+
+## Building K-Gene
+
+K-Gene is built with Gradle 9.9.3 and JDK 17 or newer. `./gradlew build` builds and tests everything, `./gradlew detekt dokkaGenerate` runs the static checks and generates the API docs, and `./gradlew publishToMavenLocal` installs the artifacts into `~/.m2`.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).

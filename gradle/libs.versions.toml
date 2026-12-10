@@ -3,6 +3,10 @@
 kotlin = "2.5.0"
 kotlinMin = "2.2.0"
 publish = "0.37.0"
+# https://github.com/Kotlin/dokka
+dokka = "2.3.1"
+# https://github.com/detekt/detekt
+detekt = "1.23.8"
 devkit = "0.2.0"
 # https://github.com/GradleUp/tapmoc
 tapmoc = "0.5.0"
@@ -17,6 +21,8 @@ kotlin-multiplatform-min = { id = "org.jetbrains.kotlin.multiplatform", version.
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 gradle-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "publish" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 tapmoc = { id = "com.gradleup.tapmoc", version.ref = "tapmoc" }
 
 [libraries]
@@ -25,3 +31,4 @@ devkit-plugins = { module = "org.jetbrains.kotlin.compiler.plugin.devkit:plugins
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
+detekt-formatting = { module = "io.gitlab.arturbosch.detekt:detekt-formatting", version.ref = "detekt" }
