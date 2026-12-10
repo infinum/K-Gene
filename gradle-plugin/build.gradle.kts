@@ -7,7 +7,12 @@ plugins {
     alias(libs.plugins.tapmoc)
 }
 
-kotlin { explicitApi() }
+kotlin {
+    explicitApi()
+
+    @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+    abiValidation()
+}
 
 tapmoc { gradle("9.2.0") }
 

@@ -1,0 +1,34 @@
+public abstract class com/infinum/kgene/gradle/KgeneExtension {
+	public fun <init> ()V
+	public abstract fun getCustomSources ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getExcludeCalls ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getExcludeFunctions ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getFullMatrix ()Lorg/gradle/api/provider/Property;
+	public abstract fun getOperators ()Lorg/gradle/api/provider/Property;
+	public abstract fun getRules ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getTimeoutFloor ()Lorg/gradle/api/provider/Property;
+}
+
+public abstract class com/infinum/kgene/gradle/KgeneRunTask : org/gradle/api/tasks/JavaExec {
+	public fun <init> ()V
+	public fun exec ()V
+	public abstract fun getClasses ()Lorg/gradle/api/provider/Property;
+	public abstract fun getFullMatrix ()Lorg/gradle/api/provider/Property;
+	public abstract fun getJunitPlatformVersion ()Lorg/gradle/api/provider/Property;
+	public abstract fun getManifest ()Lorg/gradle/api/file/RegularFileProperty;
+	public abstract fun getModulePath ()Lorg/gradle/api/provider/Property;
+	public abstract fun getOperators ()Lorg/gradle/api/provider/Property;
+	public abstract fun getReportDir ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getRootDirectory ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getTestRoots ()Lorg/gradle/api/file/ConfigurableFileCollection;
+	public abstract fun getTimeoutFloor ()Lorg/gradle/api/provider/Property;
+}
+
+public final class com/infinum/kgene/gradle/KgeneSupportPlugin : org/jetbrains/kotlin/compiler/plugin/devkit/DevKitSupportPlugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+	public fun applyToCompilation (Lorg/gradle/api/Project;Lorg/jetbrains/kotlin/gradle/plugin/KotlinCompilation;)Lorg/gradle/api/provider/Provider;
+	public fun isApplicable (Lorg/jetbrains/kotlin/gradle/plugin/KotlinCompilation;)Z
+}
+

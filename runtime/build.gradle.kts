@@ -20,6 +20,8 @@ kotlin {
 
 tasks.withType<Test>().configureEach { useJUnitPlatform() }
 
+tasks.named("check") { dependsOn("checkLegacyAbi") }
+
 tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
 apply(from = "../gradle/maven-publish.gradle")
