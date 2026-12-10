@@ -13,7 +13,7 @@ class ReportJsonTest {
         MutantInfo(id, "src/A.kt", id + 1, "demo.f", "Arithmetic", "+ to -", "h$id", "a + b", note)
 
     private fun result(id: Int, status: Status, note: String = "") =
-        MutantResult(mutant(id, note), status, if (status == Status.KILLED) listOf("t") else emptyList(), 1, 1, 5, 4)
+        MutantResult(mutant(id, note), status, if (status == Status.KILLED) listOf("t") else emptyList(), null, 1, 1, 5, 4)
 
     private fun writeReport(): String {
         val options = Options(File(dir, "m"), dir, dir, "app", emptyList(), ".*", false, 10, 2_000, null)

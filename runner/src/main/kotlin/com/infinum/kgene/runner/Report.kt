@@ -153,6 +153,7 @@ internal class Report(
                 "{\"id\":${r.mutant.id},\"file\":${q(r.mutant.file)},\"line\":${r.mutant.line},\"function\":${q(r.mutant.function)}," +
                     "\"operator\":${q(r.mutant.operator)},\"change\":${q(r.mutant.description)},\"code\":${q(r.mutant.snippet)}," +
                     "\"functionHash\":${q(r.mutant.functionHash)},\"note\":${q(r.mutant.note)},\"status\":\"${r.status}\",\"killedBy\":[${r.killedBy.joinToString(",", transform = ::q)}]," +
+                    "\"killedByError\":${r.killedByError?.let(::q) ?: "null"}," +
                     "\"coveringTests\":${r.coveringTests},\"testsRun\":${r.testsRun},\"millis\":${r.wallMillis}}"
             },
         )

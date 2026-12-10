@@ -16,17 +16,33 @@ import org.junit.platform.launcher.core.LauncherFactory
 class RunnerEndToEndTest {
     private val dir = createTempDirectory("kgene-e2e").toFile()
 
-    private fun options(testRoots: List<File>): Options {
-        val manifest = File(dir, "manifest.tsv").apply {
-            writeText("#pluginMillis=1\n0\t${dir}/Calculator.kt\t6\tcom.infinum.kgene.runner.fixture.Calculator.add\tArithmetic\t+ to -\th0\ta + b\t\n")
-        }
+    private val addMutant = "0\t${dir}/Calculator.kt\t6\tcom.infinum.kgene.runner.fixture.Calculator.add\tArithmetic\t+ to -\th0\ta + b\t\n"
+
+    private fun crasherMutant(id: Int) =
+        "$id\t${dir}/Crasher.kt\t7\tcom.infinum.kgene.runner.fixture.Crasher.allocate\tRETURN_VALUE\tcrash\th$id\tsize\t\n"
+
+    private fun options(testRoots: List<File>, mutants: String = addMutant): Options {
+        val manifest = File(dir, "manifest.tsv").apply { writeText("#pluginMillis=1\n$mutants") }
         return Options(manifest, File(dir, "report"), dir, "fixture", testRoots, ".*", false, 10, 2_000, null)
+    }
+
+    private val fixtureClasses get() = System.getProperty("kgene.fixture.classes").split(File.pathSeparator).map(::File)
+
+    @Test
+    fun aMutantThatCrashesTheTestJvmIsKilledAndTheRunContinues() {
+        val exit = run(options(fixtureClasses, crasherMutant(1) + crasherMutant(2) + addMutant))
+
+        assertEquals(0, exit)
+        val json = File(dir, "report/kgene-report.json").readText()
+        assertContains(json, "\"KILLED\":3")
+        assertContains(json, "\"id\":1,")
+        assertContains(json, "\"killedBy\":[\"CrasherTests.allocatesTheRequestedSize()\"],\"killedByError\":\"OutOfMemoryError\"")
+        assertContains(json, "\"killedBy\":[\"CrasherTests.allocatesTheRequestedSize()\"],\"killedByError\":\"StackOverflowError\"")
+        assertContains(json, "\"killedBy\":[\"CalculatorTests.killsTheMutant()\"],\"killedByError\":null")
     }
 
     @Test
     fun killsTheMutantAndExcludesTheFailingBaselineTest() {
-        val fixtureClasses = System.getProperty("kgene.fixture.classes").split(File.pathSeparator).map(::File)
-
         val exit = run(options(fixtureClasses))
 
         assertEquals(0, exit)

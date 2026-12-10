@@ -264,7 +264,7 @@ function renderSource(flashLine) {
 
 function mutRow(m) {
   const fn = m.function.split(".").pop();
-  const who = m.status === "KILLED" || m.status === "TIMED_OUT" ? `by ${esc(m.killedBy[0] || "")}` :
+  const who = m.status === "KILLED" || m.status === "TIMED_OUT" ? `by ${esc(m.killedBy[0] || "")}${m.killedByError ? ` (killed by ${esc(m.killedByError)})` : ""}` :
     m.status === "SURVIVED" ? `${m.coveringTests} covering test${m.coveringTests === 1 ? "" : "s"} passed` : "";
   const why = m.operator === "CUSTOM" && m.note ? `<span class="why">custom: ${esc(m.note)}</span>` : "";
   return `<div class="mut ${m.status}"><span class="badge ${m.status}">${m.status.toLowerCase().replace("_", " ")}</span><code>${esc(m.change)}</code><span>in <b>${esc(fn)}</b></span><span class="meta">#${m.id} · ${who} · ${fmtMs(m.millis)}</span>${why}</div>`;
