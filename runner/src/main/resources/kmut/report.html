@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kmut mutation report</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666; --line: #e6e6e6; --hover: #f2f6fc;
+    --good: #0aac23; --warning: #f18a59; --critical: #dc3c3d; --none: #9c9c9c;
+    --good-bg: #e8f7ea; --critical-bg: #fdecec; --warning-bg: #fdf0e9; --none-bg: #f1f1f1;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #6a4ce2; --s7: #008a17;
+    --mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c; --line: #2c2c2c; --hover: #1f2733;
+      --good-bg: #13301a; --critical-bg: #3a1a1a; --warning-bg: #3a2418; --none-bg: #262626;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #9887ef; --s7: #0aac23;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 24px; }
+  header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  header .sub { color: var(--ink-2); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); margin: 0 0 12px; font-weight: 600; }
+  .tiles { display: grid; grid-template-columns: 1.4fr repeat(6, 1fr); gap: 12px; margin-bottom: 16px; }
+  .tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile.hero .v { font-size: 40px; line-height: 1.1; }
+  .tile .k { color: var(--ink-2); font-size: 12.5px; display: flex; align-items: center; gap: 6px; }
+  .tile .note { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex: none; }
+  .KILLED { --c: var(--good); --bg: var(--good-bg); }
+  .SURVIVED { --c: var(--critical); --bg: var(--critical-bg); }
+  .TIMED_OUT { --c: var(--warning); --bg: var(--warning-bg); }
+  .NO_COVERAGE { --c: var(--none); --bg: var(--none-bg); }
+  .dot.st { background: var(--c); }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--bg); color: var(--ink); white-space: nowrap; }
+  .badge::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+  .timebar { position: relative; display: flex; gap: 2px; height: 22px; margin: 4px 0 12px; }
+  .timebar .seg { height: 100%; min-width: 2px; cursor: default; }
+  .timebar .seg:first-child { border-radius: 4px 0 0 4px; }
+  .timebar .seg:last-child { border-radius: 0 4px 4px 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--ink-2); }
+  .legend b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .legend span.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 6px; vertical-align: -1px; }
+  .insight { margin-top: 10px; font-size: 13px; color: var(--ink); }
+  .row2 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 12px; color: var(--ink-2); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); cursor: pointer; user-select: none; white-space: nowrap; }
+  th.num, td.num { text-align: right; }
+  td { padding: 5px 8px; white-space: nowrap; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr.sel td { background: var(--hover); }
+  tbody tr:hover td { background: var(--hover); }
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .filters input[type=search], .filters select { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); }
+  .filters input[type=search] { min-width: 260px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; font-size: 12.5px; user-select: none; }
+  .chip input { display: none; }
+  .chip.off { opacity: .45; }
+  .main { display: grid; grid-template-columns: minmax(480px, 42%) 1fr; gap: 16px; margin-bottom: 16px; }
+  .files { max-height: 760px; overflow: auto; padding: 0; }
+  .files table td:first-child { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .files .dir { color: var(--ink-2); }
+  .mini { display: inline-flex; gap: 1px; width: 44px; height: 7px; vertical-align: middle; }
+  .mini i { display: block; height: 100%; }
+  .src { padding: 0; overflow: hidden; display: flex; flex-direction: column; max-height: 760px; }
+  .src .head { padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .src .head .path { font-family: var(--mono); font-size: 12.5px; word-break: break-all; }
+  .src .body { overflow: auto; font-family: var(--mono); font-size: 12.5px; }
+  .ln { display: grid; grid-template-columns: 52px 14px 1fr; white-space: pre; }
+  .ln .n { color: var(--ink-2); text-align: right; padding-right: 8px; user-select: none; }
+  .ln .g { position: relative; }
+  .ln.m .g::after { content: ""; position: absolute; left: 3px; top: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .ln.m { background: color-mix(in srgb, var(--bg) 70%, transparent); cursor: pointer; }
+  .ln.flash { outline: 2px solid var(--s1); outline-offset: -2px; }
+  .muts { white-space: normal; margin: 2px 0 6px 66px; display: flex; flex-direction: column; gap: 3px; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; white-space: normal; }
+  .mut { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 12.5px; }
+  .mut code { font-family: var(--mono); font-size: 12px; background: var(--none-bg); padding: 0 5px; border-radius: 4px; }
+  .mut .meta { color: var(--ink-2); font-size: 12px; }
+  .empty { color: var(--ink-2); padding: 24px 16px; }
+  .scroll { max-height: 360px; overflow: auto; }
+  .muted { color: var(--ink-2); }
+  .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); padding: 6px 9px; border-radius: 6px; font-size: 12px; z-index: 10; display: none; max-width: 320px; }
+  a.jump { color: inherit; text-decoration: underline dotted; cursor: pointer; }
+  @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr); } .row2, .main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>kmut mutation report</h1><span class="sub" id="sub"></span></header>
+  <section class="tiles" id="tiles"></section>
+  <section class="row2">
+    <div class="card">
+      <h2>Runner time by phase</h2>
+      <div class="timebar" id="timebar"></div>
+      <div class="legend" id="timelegend"></div>
+      <div class="insight" id="timeinsight"></div>
+    </div>
+    <div class="card">
+      <h2>Mutants by operator</h2>
+      <table id="ops"></table>
+    </div>
+  </section>
+  <section class="filters card" style="padding:10px 14px">
+    <input type="search" id="q" placeholder="Filter by file, function, code or test">
+    <span id="chips"></span>
+    <select id="op"><option value="">All operators</option></select>
+  </section>
+  <section class="main">
+    <div class="card files"><table id="files"></table></div>
+    <div class="card src" id="src"></div>
+  </section>
+  <section class="row2">
+    <div class="card">
+      <h2>Tests that killed nothing</h2>
+      <div class="muted" id="idlenote" style="margin-bottom:8px"></div>
+      <div class="scroll"><table id="idle"></table></div>
+    </div>
+    <div class="card">
+      <h2>Slowest mutants</h2>
+      <div class="scroll"><table id="slow"></table></div>
+    </div>
+  </section>
+</div>
+<div class="tip" id="tip"></div>
+<script>
+const D = /*KMUT_DATA*/null;
+const STATUS = [
+  ["SURVIVED", "Survived", "tests ran the code, none failed"],
+  ["NO_COVERAGE", "No coverage", "no test reaches the code"],
+  ["TIMED_OUT", "Timed out", "counted as detected"],
+  ["KILLED", "Killed", "a test failed"],
+];
+const RANK = { SURVIVED: 0, NO_COVERAGE: 1, TIMED_OUT: 2, KILLED: 3 };
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtMs = ms => ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + "s" : ms + "ms";
+const pct = (a, b) => b ? (a * 100 / b).toFixed(1) + "%" : "n/a";
+const tip = $("tip");
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block"; tip.style.left = Math.min(e.clientX + 12, innerWidth - 330) + "px"; tip.style.top = (e.clientY + 14) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+const files = [...new Set(D.mutants.map(m => m.file))];
+const prefix = (() => {
+  if (files.length < 2) return files[0] ? files[0].slice(0, files[0].lastIndexOf("/") + 1) : "";
+  let p = files[0];
+  for (const f of files) while (!f.startsWith(p)) p = p.slice(0, -1);
+  return p.slice(0, p.lastIndexOf("/") + 1);
+})();
+const short = f => f.slice(prefix.length);
+
+const c = D.counts, total = D.mutants.length, detected = c.KILLED + c.TIMED_OUT, covered = total - c.NO_COVERAGE;
+const runnerMs = Object.entries(D.timingsMillis).filter(([k]) => k !== "compilerPlugin").reduce((a, [, v]) => a + v, 0);
+$("sub").textContent = `${D.module || "module"} · ${total} mutants · ${D.tests.length} tests · ${D.fullMatrix ? "full matrix" : "stops at first kill"}`;
+
+$("tiles").innerHTML = `
+  <div class="card tile hero"><div class="k">Mutation score</div><div class="v">${pct(detected, total)}</div><div class="note">${detected} of ${total} detected · ${pct(detected, covered)} of covered code</div></div>
+  ${STATUS.map(([k, label, note]) => `<div class="card tile ${k}"><div class="k"><span class="dot st"></span>${label}</div><div class="v">${c[k]}</div><div class="note">${note}</div></div>`).join("")}
+  <div class="card tile"><div class="k">Tests</div><div class="v">${D.tests.length}</div><div class="note">${D.tests.filter(t => !t.passed).length} failing in baseline</div></div>
+  <div class="card tile"><div class="k">Runner time</div><div class="v">${fmtMs(runnerMs)}</div><div class="note">${D.mutantPhase.executions} test runs</div></div>`;
+
+const phases = [
+  ["Compiler plugin", D.timingsMillis.compilerPlugin, "IR transform inside compileKotlinJvm"],
+  ["Test discovery", D.timingsMillis["discover tests"] || 0, "JUnit finds the test classes"],
+  ["Baseline + coverage", D.timingsMillis["baseline run with coverage"] || 0, "every test once, recording which mutants it reaches"],
+  ["Mutant test bodies", D.mutantPhase.testBodies, "time inside tests while a mutant is active"],
+  ["Timeouts", D.mutantPhase.timeouts, "waiting on tests a mutant made hang"],
+  ["Launcher overhead", D.mutantPhase.overhead, "JUnit request setup per test run"],
+  ["Other", D.timingsMillis["read manifest"] || 0, "reading the mutant manifest"],
+];
+const phaseTotal = phases.reduce((a, p) => a + p[1], 0);
+const colors = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6", "--s7"];
+$("timebar").innerHTML = phases.map((p, i) => p[1] ? `<div class="seg" data-i="${i}" style="flex:${p[1]};background:var(${colors[i]})"></div>` : "").join("");
+$("timebar").querySelectorAll(".seg").forEach(s => {
+  const p = phases[+s.dataset.i];
+  s.onmousemove = e => showTip(e, `<b>${p[0]}</b> · ${fmtMs(p[1])} (${pct(p[1], phaseTotal)})<br>${p[2]}`);
+  s.onmouseleave = hideTip;
+});
+$("timelegend").innerHTML = phases.filter(p => p[1]).map(p => `<span><span class="sw" style="background:var(${colors[phases.indexOf(p)]})"></span>${p[0]} <b>${fmtMs(p[1])}</b> · ${pct(p[1], phaseTotal)}</span>`).join("");
+const biggest = phases.slice().sort((a, b) => b[1] - a[1])[0];
+$("timeinsight").innerHTML = `Largest share: <b>${biggest[0]}</b>, ${pct(biggest[1], phaseTotal)} of ${fmtMs(phaseTotal)}. ${c.TIMED_OUT} mutants timed out.`;
+
+const ops = {};
+D.mutants.forEach(m => { const o = ops[m.operator] ||= { n: 0, KILLED: 0, SURVIVED: 0, TIMED_OUT: 0, NO_COVERAGE: 0 }; o.n++; o[m.status]++; });
+$("ops").innerHTML = `<thead><tr><th>Operator</th><th class="num">Mutants</th><th class="num">Survived</th><th class="num">Score</th></tr></thead><tbody>` +
+  Object.entries(ops).sort((a, b) => b[1].SURVIVED - a[1].SURVIVED).map(([k, o]) => `<tr><td>${k.toLowerCase().replace(/_/g, " ")}</td><td class="num">${o.n}</td><td class="num">${o.SURVIVED}</td><td class="num">${pct(o.KILLED + o.TIMED_OUT, o.n)}</td></tr>`).join("") + "</tbody>";
+Object.keys(ops).sort().forEach(k => $("op").insertAdjacentHTML("beforeend", `<option value="${k}">${k.toLowerCase().replace(/_/g, " ")}</option>`));
+
+const state = { q: "", op: "", on: { SURVIVED: true, NO_COVERAGE: true, TIMED_OUT: true, KILLED: false }, sort: "SURVIVED", dir: -1, file: null };
+$("chips").innerHTML = STATUS.map(([k, label]) => `<label class="chip ${k} ${state.on[k] ? "" : "off"}" data-k="${k}"><span class="dot st"></span>${label} <span class="muted">${c[k]}</span></label>`).join(" ");
+$("chips").querySelectorAll(".chip").forEach(ch => ch.onclick = () => { state.on[ch.dataset.k] = !state.on[ch.dataset.k]; ch.classList.toggle("off"); render(); });
+$("q").oninput = e => { state.q = e.target.value.toLowerCase(); render(); };
+$("op").onchange = e => { state.op = e.target.value; render(); };
+
+const matches = m => state.on[m.status] && (!state.op || m.operator === state.op) &&
+  (!state.q || (m.file + " " + m.function + " " + m.code + " " + m.change + " " + m.killedBy.join(" ")).toLowerCase().includes(state.q));
+
+function fileRows() {
+  const by = {};
+  D.mutants.forEach(m => { const f = by[m.file] ||= { file: m.file, n: 0, KILLED: 0, SURVIVED: 0, TIMED_OUT: 0, NO_COVERAGE: 0, shown: 0 }; f.n++; f[m.status]++; if (matches(m)) f.shown++; });
+  const rows = Object.values(by).filter(f => f.shown > 0 || (!state.q && !state.op && Object.values(state.on).every(Boolean)));
+  rows.forEach(f => f.score = (f.KILLED + f.TIMED_OUT) / f.n);
+  const key = state.sort;
+  rows.sort((a, b) => key === "file" ? a.file.localeCompare(b.file) * -state.dir : ((a[key] - b[key]) * state.dir || b.n - a.n));
+  return rows;
+}
+
+function render() {
+  const rows = fileRows();
+  const cols = [["file", "File"], ["n", "Mutants"], ["SURVIVED", "Survived"], ["NO_COVERAGE", "No cov."], ["TIMED_OUT", "Timeout"], ["score", "Score"]];
+  $("files").innerHTML = `<thead><tr>${cols.map(([k, l]) => `<th data-k="${k}" class="${k === "file" ? "" : "num"}">${l}${state.sort === k ? (state.dir < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map(f => {
+      const s = short(f.file), slash = s.lastIndexOf("/");
+      const mini = ["KILLED", "TIMED_OUT", "NO_COVERAGE", "SURVIVED"].map(k => f[k] ? `<i class="${k}" style="flex:${f[k]};background:var(--c)"></i>` : "").join("");
+      return `<tr data-f="${esc(f.file)}" class="${f.file === state.file ? "sel" : ""}" title="${esc(s)}"><td><span class="dir">${esc(s.slice(0, slash + 1))}</span>${esc(s.slice(slash + 1))}</td><td class="num">${f.n}</td><td class="num">${f.SURVIVED || ""}</td><td class="num">${f.NO_COVERAGE || ""}</td><td class="num">${f.TIMED_OUT || ""}</td><td class="num"><span class="mini">${mini}</span> ${Math.round(f.score * 100)}%</td></tr>`;
+    }).join("") + "</tbody>";
+  $("files").querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k; state.dir = state.sort === k ? -state.dir : -1; state.sort = k; render(); });
+  $("files").querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => { state.file = tr.dataset.f; render(); });
+  if (!state.file || !rows.some(r => r.file === state.file)) state.file = rows[0]?.file || null;
+  $("files").querySelectorAll("tbody tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.f === state.file));
+  renderSource();
+}
+
+function renderSource(flashLine) {
+  const f = state.file;
+  if (!f) { $("src").innerHTML = `<div class="empty">No mutants match the filters.</div>`; return; }
+  const all = D.mutants.filter(m => m.file === f);
+  const shown = all.filter(matches);
+  const byLine = {};
+  shown.forEach(m => (byLine[m.line] ||= []).push(m));
+  const text = D.sources[f];
+  const counts = STATUS.map(([k, l]) => all.filter(m => m.status === k).length ? `<span class="badge ${k}">${all.filter(m => m.status === k).length} ${l.toLowerCase()}</span>` : "").join(" ");
+  let body;
+  if (text == null) {
+    body = `<div class="empty">Source not found. Mutants:</div>` + shown.map(mutRow).join("");
+  } else {
+    body = text.split("\n").map((line, i) => {
+      const n = i + 1, ms = byLine[n];
+      if (!ms) return `<div class="ln" id="L${n}"><span class="n">${n}</span><span class="g"></span><span>${esc(line) || " "}</span></div>`;
+      const worst = ms.slice().sort((a, b) => RANK[a.status] - RANK[b.status])[0].status;
+      return `<div class="ln m ${worst}" id="L${n}"><span class="n">${n}</span><span class="g"></span><span>${esc(line) || " "}</span></div><div class="muts">${ms.map(mutRow).join("")}</div>`;
+    }).join("");
+  }
+  $("src").innerHTML = `<div class="head"><span class="path">${esc(short(f))}</span>${counts}<span class="muted">${shown.length} of ${all.length} shown</span></div><div class="body" id="srcbody">${body}</div>`;
+  const target = flashLine ? $("L" + flashLine) : $("srcbody").querySelector(".ln.m");
+  if (target) {
+    $("srcbody").scrollTop = target.offsetTop - 80;
+    if (flashLine) { target.classList.add("flash"); setTimeout(() => target.classList.remove("flash"), 1600); }
+  }
+}
+
+function mutRow(m) {
+  const fn = m.function.split(".").pop();
+  const who = m.status === "KILLED" || m.status === "TIMED_OUT" ? `by ${esc(m.killedBy[0] || "")}` :
+    m.status === "SURVIVED" ? `${m.coveringTests} covering test${m.coveringTests === 1 ? "" : "s"} passed` : "";
+  return `<div class="mut ${m.status}"><span class="badge ${m.status}">${m.status.toLowerCase().replace("_", " ")}</span><code>${esc(m.change)}</code><span>in <b>${esc(fn)}</b></span><span class="meta">#${m.id} · ${who} · ${fmtMs(m.millis)}</span></div>`;
+}
+
+function jump(file, line) {
+  const m = D.mutants.find(x => x.file === file && x.line === line);
+  if (m && !state.on[m.status]) { state.on[m.status] = true; document.querySelector(`.chip[data-k="${m.status}"]`).classList.remove("off"); }
+  state.q = ""; $("q").value = ""; state.file = file; render(); renderSource(line);
+  document.querySelector(".main").scrollIntoView({ behavior: "smooth" });
+}
+
+const idle = D.tests.filter(t => t.passed && t.kills === 0).sort((a, b) => b.reaches - a.reaches);
+const passing = D.tests.filter(t => t.passed).length;
+$("idlenote").textContent = `${idle.length} of ${passing} passing tests, ${idle.filter(t => t.reaches === 0).length} of which reach no mutated code at all. ` +
+  (D.fullMatrix ? "Every covering test ran against every mutant." : "Runs stop at the first kill, so a test listed here may still catch mutants another test caught first. Rerun with -Pkmut.fullMatrix to be sure.");
+$("idle").innerHTML = `<thead><tr><th>Test</th><th class="num">Reaches</th><th class="num">ms</th></tr></thead><tbody>` +
+  idle.map(t => `<tr><td>${esc(t.name)}</td><td class="num">${t.reaches}</td><td class="num">${t.millis}</td></tr>`).join("") + "</tbody>";
+
+$("slow").innerHTML = `<thead><tr><th>Where</th><th>Status</th><th class="num">Time</th></tr></thead><tbody>` +
+  D.mutants.slice().sort((a, b) => b.millis - a.millis).slice(0, 40).map(m =>
+    `<tr><td><a class="jump" data-f="${esc(m.file)}" data-l="${m.line}">${esc(short(m.file).split("/").pop())}:${m.line}</a> <span class="muted">${esc(m.change)}</span></td><td><span class="badge ${m.status}">${m.status.toLowerCase().replace("_", " ")}</span></td><td class="num">${fmtMs(m.millis)}</td></tr>`).join("") + "</tbody>";
+$("slow").querySelectorAll("a.jump").forEach(a => a.onclick = () => jump(a.dataset.f, +a.dataset.l));
+
+render();
+</script>
+</body>
+</html>

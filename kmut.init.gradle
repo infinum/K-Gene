@@ -37,7 +37,7 @@ gradle.allprojects { p ->
                     def launcher = p.configurations.detachedConfiguration(p.dependencies.create("org.junit.platform:junit-platform-launcher:${version}"))
                     task.classpath = task.classpath + launcher
                     def a = ['--manifest', manifest.absolutePath, '--report-dir', new File(kmutDir, 'report').absolutePath,
-                             '--project-dir', p.rootDir.absolutePath, '--test-root'] + test.output.classesDirs.files.collect { it.absolutePath }
+                             '--project-dir', p.rootDir.absolutePath, '--module', p.path, '--test-root'] + test.output.classesDirs.files.collect { it.absolutePath }
                     if (props['kmut.classes']) a += ['--classes', props['kmut.classes']]
                     if (props['kmut.timeoutFloor']) a += ['--timeout-floor', props['kmut.timeoutFloor']]
                     if (props.containsKey('kmut.fullMatrix')) a += ['--full-matrix']

@@ -16,12 +16,15 @@ class Report(
     fun summaryLine() =
         "kmut: score ${percent(detected, results.size)} (covered-only ${percent(detected, covered)}), " +
             "${results.size} mutants, ${counts.getValue(Status.SURVIVED)} survived, " +
-            "${counts.getValue(Status.NO_COVERAGE)} no coverage; report ${File(options.reportDir, "kmut-report.md")}"
+            "${counts.getValue(Status.NO_COVERAGE)} no coverage; report ${File(options.reportDir, "kmut-report.html")}"
 
     fun write() {
         options.reportDir.mkdirs()
         File(options.reportDir, "kmut-report.md").writeText(markdown())
-        File(options.reportDir, "kmut-report.json").writeText(json())
+        val data = json()
+        File(options.reportDir, "kmut-report.json").writeText(data)
+        val template = Report::class.java.getResource("/kmut/report.html")!!.readText()
+        File(options.reportDir, "kmut-report.html").writeText(template.replace("/*KMUT_DATA*/null", data.replace("</", "<\\/")))
     }
 
     private fun markdown() = buildString {
@@ -115,10 +118,30 @@ class Report(
     }
 
     private fun json() = buildString {
-        append("{\"score\":${if (results.isEmpty()) 0.0 else detected.toDouble() / results.size},")
+        val timedOutMillis = results.filter { it.status == Status.TIMED_OUT }.sumOf { it.wallMillis }
+        val mutantWall = results.sumOf { it.wallMillis }
+        val bodyMillis = results.filter { it.status != Status.TIMED_OUT }.sumOf { it.testMillis }
+        append("{\"module\":${q(options.module)},\"fullMatrix\":${options.fullMatrix},")
+        append("\"score\":${if (results.isEmpty()) 0.0 else detected.toDouble() / results.size},")
         append("\"counts\":{${Status.entries.joinToString(",") { "\"${it.name}\":${counts.getValue(it)}" }}},")
         append("\"timingsMillis\":{\"compilerPlugin\":${manifest.pluginMillis},")
-        append(timings.phases.entries.joinToString(",") { "\"${it.key}\":${it.value}" })
+        append(timings.phases.entries.joinToString(",") { "${q(it.key)}:${it.value}" })
+        append("},\"mutantPhase\":{\"testBodies\":$bodyMillis,\"timeouts\":$timedOutMillis,")
+        append("\"overhead\":${maxOf(0, mutantWall - bodyMillis - timedOutMillis)},\"executions\":${results.sumOf { it.testsRun }}},")
+        append("\"tests\":[")
+        val killers = results.flatMap { it.killedBy }.groupingBy { it }.eachCount()
+        append(
+            baseline.tests.joinToString(",") { t ->
+                "{\"name\":${q(t.name)},\"millis\":${t.millis},\"passed\":${t.passed},\"reaches\":${t.coverage.size},\"kills\":${killers[t.name] ?: 0}}"
+            },
+        )
+        append("],\"sources\":{")
+        append(
+            results.map { it.mutant.file }.distinct().mapNotNull { path ->
+                val file = File(path).let { if (it.isAbsolute) it else File(options.projectDir, path) }
+                if (file.isFile) "${q(path)}:${q(file.readText())}" else null
+            }.joinToString(","),
+        )
         append("},\"mutants\":[")
         append(
             results.joinToString(",") { r ->
@@ -131,7 +154,21 @@ class Report(
         append("]}")
     }
 
-    private fun q(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+    private fun q(value: String) = buildString {
+        append('"')
+        value.forEach { c ->
+            when {
+                c == '"' -> append("\\\"")
+                c == '\\' -> append("\\\\")
+                c == '\n' -> append("\\n")
+                c == '\r' -> append("\\r")
+                c == '\t' -> append("\\t")
+                c < ' ' -> append("\\u%04x".format(c.code))
+                else -> append(c)
+            }
+        }
+        append('"')
+    }
 
     private fun percent(part: Int, whole: Int) = if (whole == 0) "n/a" else "%.1f%%".format(part * 100.0 / whole)
 }
