@@ -1,5 +1,6 @@
 plugins {
     id("devkit.compiler")
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.gradle.maven.publish)
 }
 
@@ -14,3 +15,6 @@ mavenPublishing { coordinates(artifactId = "kgene-compiler-plugin") }
 configurations.named("defaultTestDataLibrariesJs") {
     exclude(group = group.toString(), module = "kgene-runtime")
 }
+
+
+dependencies { "commonMainImplementation"(libs.serialization.json) }

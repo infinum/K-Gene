@@ -1,0 +1,1 @@
+{ "mutants": [ { "name": "nowhere", "action": "replaceCall", "call": "kotlin.math.max", "with": "kotlin.math.abs" } ] }

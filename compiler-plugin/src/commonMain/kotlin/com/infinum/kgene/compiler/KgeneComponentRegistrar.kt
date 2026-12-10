@@ -1,5 +1,6 @@
 package com.infinum.kgene.compiler
 
+import java.io.File
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitComponentRegistrar
@@ -15,7 +16,7 @@ class KgeneComponentRegistrar : DevKitComponentRegistrar {
             excludeCalls = Regex(configuration.get(KgeneKeys.EXCLUDE_CALLS) ?: DEFAULT_EXCLUDED_CALLS),
             excludeFunctions = configuration.get(KgeneKeys.EXCLUDE_FUNCTIONS)?.let(::Regex),
             module = configuration.get(KgeneKeys.MODULE) ?: "",
-            rules = configuration.get(KgeneKeys.RULES)?.let(CustomRules::read).orEmpty(),
+            rules = configuration.get(KgeneKeys.RULES)?.let { CustomRules.read(File(it)) }.orEmpty(),
         )
         IrGenerationExtension.registerExtension(KgeneIrExtension(config))
     }
