@@ -1,0 +1,77 @@
+name: Quality checks
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+env:
+  JAVA_VERSION: 25
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: gradle/actions/setup-gradle@v6
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          cache-overwrite-existing: true
+          gradle-home-cache-cleanup: true
+
+      - name: Check Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v6
+
+      - name: Check detekt
+        run: ./gradlew detekt
+
+      - name: Build and test
+        run: ./gradlew build
+
+      - name: Run plugin functional tests on every Kotlin version
+        run: ./gradlew :gradle-plugin-test:allVersionedFunctionalTests
+
+  samples:
+    name: Sample ${{ matrix.sample }} (Kotlin ${{ matrix.kotlin }}, Gradle ${{ matrix.gradle }})
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kotlin: [ 2.2.21, 2.3.21, 2.4.21, 2.5.0 ]
+        gradle: [ 9.2.0, 9.9.3 ]
+        sample: [ basic, multiplatform ]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: ${{ env.JAVA_VERSION }}
+      - name: Set up Gradle ${{ matrix.gradle }}
+        uses: gradle/actions/setup-gradle@v6
+        continue-on-error: true
+        timeout-minutes: 5
+        with:
+          gradle-version: ${{ matrix.gradle }}
+          cache-overwrite-existing: true
+          gradle-home-cache-cleanup: true
+
+      # The samples consume the published plugin, so bootstrap mavenLocal first.
+      - name: Publish to mavenLocal
+        run: ./gradlew publishToMavenLocal
+
+      - name: Check sample score
+        env:
+          KGENE_GRADLE_COMMAND: gradle
+        run: scripts/check-sample-score.sh ${{ matrix.sample }} ${{ matrix.kotlin }}

@@ -19,8 +19,10 @@ if [ -z "$expected" ]; then
     exit 2
 fi
 
+gradle_command="${KGENE_GRADLE_COMMAND:-$root/gradlew}"
+
 rm -rf "$root/samples/$sample/build/kgene"
-"$root/gradlew" -p "$root/samples/$sample" kgeneRun -Pkgene -Pkotlin.version="$kotlin_version"
+"$gradle_command" -p "$root/samples/$sample" kgeneRun -Pkgene -Pkotlin.version="$kotlin_version"
 
 actual="$(python3 -c 'import json,sys; print(round(json.load(open(sys.argv[1]))["score"] * 100, 1))' "$report")"
 echo "sample $sample on Kotlin $kotlin_version: score $actual points, expected $expected (tolerance $tolerance_points)"
