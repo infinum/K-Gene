@@ -27,9 +27,14 @@ internal class MutantResult(
     val testMillis: Long,
 )
 
-internal class MutantExecutor(private val options: Options) {
+private fun crashesTheJvm(error: Throwable): Boolean = error is VirtualMachineError
+
+internal class MutantExecutor(
+    private val options: Options,
+    private val createLauncher: () -> Launcher = LauncherFactory::create,
+) {
     private var executor: ExecutorService = Executors.newSingleThreadExecutor(::daemon)
-    private var launcher: Launcher = LauncherFactory.create()
+    private var launcher: Launcher = createLauncher()
 
     fun run(mutant: MutantInfo, baseline: Baseline): MutantResult {
         val covering = baseline.coveringTests[mutant.id].orEmpty()
@@ -80,7 +85,7 @@ internal class MutantExecutor(private val options: Options) {
             }
             override fun executionFinished(identifier: TestIdentifier, result: TestExecutionResult) {
                 if (result.status == TestExecutionResult.Status.FAILED) failed = true
-                result.throwable.filter { it is VirtualMachineError }.ifPresent { error = it.javaClass.simpleName }
+                result.throwable.filter(::crashesTheJvm).ifPresent { error = it.javaClass.simpleName }
                 if (identifier.isTest) millis = (System.nanoTime() - start) / 1_000_000
             }
         }
@@ -98,7 +103,7 @@ internal class MutantExecutor(private val options: Options) {
             reset()
             Outcome(true, true, timeoutMillis)
         } catch (e: ExecutionException) {
-            val error = e.cause as? Error ?: throw e
+            val error = e.cause?.takeIf(::crashesTheJvm) ?: throw e
             resetAfterCrash()
             Outcome(true, false, listener.millis, error.javaClass.simpleName)
         }
@@ -113,7 +118,7 @@ internal class MutantExecutor(private val options: Options) {
     private fun reset() {
         executor.shutdownNow()
         executor = Executors.newSingleThreadExecutor(::daemon)
-        launcher = LauncherFactory.create()
+        launcher = createLauncher()
     }
 
     fun shutdown() = executor.shutdownNow()
