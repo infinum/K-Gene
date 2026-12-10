@@ -39,6 +39,15 @@ class KgenePluginTest {
 
         assertTrue("a:kgeneRun" in result.output)
         assertFalse("b:kgeneRun" in result.output)
+        assertTrue("b:kgeneRun" in build(project.rootDir, "tasks", "--all", "-Pkgene").output)
+    }
+
+    @Test
+    fun invalidTimeoutFloorNamesTheProperty() {
+        val project = KgeneProject().gradleProject
+        val result = buildAndFail(project.rootDir, "kgeneRun", "-Pkgene", "-Pkgene.timeoutFloor=soon")
+
+        result.assertOutputContains("-Pkgene.timeoutFloor must be a whole number of milliseconds, but was 'soon'.")
     }
 
     @Test
@@ -48,6 +57,15 @@ class KgenePluginTest {
         val second = build(project.rootDir, "kgeneRun", "-Pkgene", "--configuration-cache")
 
         second.assertOutputContains("Reusing configuration cache")
+    }
+
+    @Test
+    fun kmpCustomNamedJvmTarget() {
+        val project = KgeneProject(multiplatform = true, jvmTargets = listOf("desktop")).gradleProject
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        assertTrue(project.rootDir.calculatorClass(target = "desktop").callsKgeneCheck())
+        assertContains(project.rootDir.kgeneReport().readText(), MUTANTS_PRESENT)
     }
 
     @Test

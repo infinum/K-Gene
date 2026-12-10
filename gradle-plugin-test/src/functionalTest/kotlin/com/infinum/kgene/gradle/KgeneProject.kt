@@ -17,6 +17,7 @@ internal open class KgeneProject(
     private val readOnlyConfigurationCache: Boolean = true,
     private val extraSources: List<Source> = emptyList(),
     private val extraBuildScript: String = "",
+    private val jvmTargets: List<String> = listOf("jvm"),
 ) : AbstractDevKitGradleProject(kotlinVersion, multiplatform) {
     override val pluginUnderTest: Plugin
         get() = Plugin("com.infinum.kgene", pluginUnderTestVersion)
@@ -24,7 +25,15 @@ internal open class KgeneProject(
     override val extraGradleProperties: List<String>
         get() = super.extraGradleProperties.filter { readOnlyConfigurationCache || "configuration-cache.read-only" !in it }
 
-    override fun multiplatformTargetsBlock(): String = MULTIPLATFORM_JUNIT5
+    override fun multiplatformTargetsBlock(): String = buildString {
+        appendLine("kotlin {")
+        jvmTargets.forEach { target ->
+            appendLine(if (target == "jvm") "  jvm()" else "  jvm(\"$target\")")
+            appendLine("  sourceSets.named(\"${target}Test\") { dependencies { implementation(\"org.junit.jupiter:junit-jupiter:5.10.1\") } }")
+        }
+        appendLine("}")
+        appendLine("tasks.withType<Test>().configureEach { useJUnitPlatform() }")
+    }
 
     override fun StringBuilder.onBuildScript() {
         append(
@@ -37,11 +46,11 @@ internal open class KgeneProject(
         append(extraBuildScript)
     }
 
-    override fun sources(): List<Source> = calculatorSources(multiplatform, testFramework) + extraSources
+    override fun sources(): List<Source> = calculatorSources(multiplatform, testFramework, jvmTargets) + extraSources
 
     fun moduleProject(vararg paths: String): GradleProject = multiModuleProject {
         root {}
-        paths.forEach { path -> subproject(path) { sources(calculatorSources(multiplatform, testFramework)) } }
+        paths.forEach { path -> subproject(path) { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) } }
     }
 
     companion object {
@@ -61,23 +70,14 @@ internal open class KgeneProject(
 
             """.trimIndent()
 
-        private val MULTIPLATFORM_JUNIT5 =
-            """
-            kotlin {
-              jvm()
-              sourceSets.jvmTest.dependencies { implementation("org.junit.jupiter:junit-jupiter:5.10.1") }
-            }
-            tasks.withType<Test>().configureEach { useJUnitPlatform() }
-
-            """.trimIndent()
-
-        fun calculatorSources(multiplatform: Boolean, testFramework: TestFramework): List<Source> {
+        fun calculatorSources(multiplatform: Boolean, testFramework: TestFramework, jvmTargets: List<String>): List<Source> {
             val (testImport, assertImport) =
                 when (testFramework) {
                     TestFramework.JUNIT5 -> "org.junit.jupiter.api.Test" to "org.junit.jupiter.api.Assertions.assertEquals"
                     TestFramework.JUNIT4 -> "org.junit.Test" to "org.junit.Assert.assertEquals"
                 }
-            return listOf(
+            val testSourceSets = if (multiplatform) jvmTargets.map { "${it}Test" } else listOf("test")
+            val calculator =
                 devKitSource(
                     """
                     class Calculator {
@@ -87,7 +87,8 @@ internal open class KgeneProject(
                     }
                     """,
                     sourceSet = if (multiplatform) "commonMain" else "main",
-                ),
+                )
+            return listOf(calculator) + testSourceSets.map { testSourceSet ->
                 devKitSource(
                     """
                     class CalculatorTest {
@@ -103,10 +104,10 @@ internal open class KgeneProject(
                         }
                     }
                     """,
-                    sourceSet = if (multiplatform) "jvmTest" else "test",
+                    sourceSet = testSourceSet,
                     imports = listOf(testImport, assertImport),
-                ),
-            )
+                )
+            }
         }
     }
 }

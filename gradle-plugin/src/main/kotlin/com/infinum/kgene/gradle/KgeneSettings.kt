@@ -1,35 +1,46 @@
 package com.infinum.kgene.gradle
 
 import java.io.File
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
 import org.gradle.api.file.RegularFile
+import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
+import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 
-internal class KgeneSettings(project: Project, extension: KgeneExtension) {
+internal class KgeneSettings(private val project: Project, extension: KgeneExtension) {
+    val multipleTargets: Property<Boolean> = project.objects.property(Boolean::class.java).convention(false)
     private val properties = project.providers
     private val projectDirectory = project.layout.projectDirectory
     private val modulePath = project.path
 
-    val manifest: Provider<RegularFile> = project.layout.buildDirectory.file("kgene/mutants.tsv")
-    val reportDir: Provider<Directory> = project.layout.buildDirectory.dir("kgene/report")
+    fun manifest(target: KotlinTarget): Provider<RegularFile> = outputDir(target).map { it.file("mutants.tsv") }
+
+    fun reportDir(target: KotlinTarget): Provider<Directory> = outputDir(target).map { it.dir("report") }
+
+    private fun outputDir(target: KotlinTarget): Provider<Directory> {
+        val targetName = target.name
+        return project.layout.buildDirectory.dir(multipleTargets.map { multiple -> if (multiple) "kgene/$targetName" else "kgene" })
+    }
+
     val classes: Provider<String> = property("classes")
     val operators: Provider<String> = property("operators").orElse(extension.operators)
-    val timeoutFloor: Provider<Long> = property("timeoutFloor").map(String::toLong).orElse(extension.timeoutFloor)
+    val timeoutFloor: Provider<Long> = property("timeoutFloor").map(::millis).orElse(extension.timeoutFloor)
     val fullMatrix: Provider<Boolean> = property("fullMatrix").map { it.isEmpty() || it.toBoolean() }.orElse(extension.fullMatrix)
     val customSources: Provider<Directory> = property("customSources").map(projectDirectory::dir).orElse(extension.customSources)
-    private val rules: Provider<File> = property("rules").map(projectDirectory::file).orElse(extension.rules).map(RegularFile::getAsFile)
+    val rules: Provider<File> = property("rules").map(projectDirectory::file).orElse(extension.rules).map(RegularFile::getAsFile)
     private val excludeCalls: Provider<List<String>> = property("excludeCalls").map(::listOf).orElse(extension.excludeCalls)
     private val excludeFunctions: Provider<List<String>> = property("excludeFunctions").map(::listOf).orElse(extension.excludeFunctions)
 
-    fun compilerOptions(): Provider<List<SubpluginOption>> {
+    fun compilerOptions(target: KotlinTarget): Provider<List<SubpluginOption>> {
         val excluded = excludeCalls.zip(excludeFunctions) { calls, functions ->
             listOfNotNull(regexOption("excludeCalls", calls), regexOption("excludeFunctions", functions))
         }
         val rulesOption = rules.map { file -> listOfNotNull(file.takeIf(File::isFile)?.let { SubpluginOption("rules", it.absolutePath) }) }
             .orElse(emptyList())
-        return manifest.zip(rulesOption) { manifestFile, rulesOptions ->
+        return manifest(target).zip(rulesOption) { manifestFile, rulesOptions ->
             listOf(SubpluginOption("manifest", manifestFile.asFile.absolutePath), SubpluginOption("module", modulePath)) + rulesOptions
         }.zip(excluded, List<SubpluginOption>::plus)
     }
@@ -39,3 +50,6 @@ internal class KgeneSettings(project: Project, extension: KgeneExtension) {
     private fun regexOption(name: String, patterns: List<String>): SubpluginOption? =
         patterns.takeIf { it.isNotEmpty() }?.let { SubpluginOption(name, it.joinToString("|") { pattern -> "(?:$pattern)" }) }
 }
+
+private fun millis(value: String): Long =
+    value.toLongOrNull() ?: throw GradleException("-Pkgene.timeoutFloor must be a whole number of milliseconds, but was '$value'.")
