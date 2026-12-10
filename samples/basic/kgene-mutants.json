@@ -1,0 +1,57 @@
+{
+  "mutants": [
+    {
+      "name": "Tax truncated instead of rounded",
+      "description": "Amounts are rounded HALF_EVEN to the currency's minor unit; truncating undercharges whenever the remainder is above half a unit.",
+      "target": { "package": "com.infinum.kgene.sample.invoice", "function": "rounded" },
+      "action": "replaceEnum",
+      "from": "RoundingMode.HALF_EVEN",
+      "to": "RoundingMode.DOWN"
+    },
+    {
+      "name": "Percentage divided by 101",
+      "description": "A percentage discount is the subtotal times the percent over 100; a different divisor changes every percentage discount.",
+      "target": { "package": "com.infinum.kgene.sample.invoice", "function": "applyTo" },
+      "action": "replaceConstant",
+      "from": "100",
+      "to": "101"
+    },
+    {
+      "name": "Discount applied as nothing",
+      "description": "The invoice must take the discount off the subtotal; a test should see the discount in the totals.",
+      "target": { "class": "Invoice", "function": "totals" },
+      "action": "replaceCall",
+      "call": "com.infinum.kgene.sample.invoice.applyTo",
+      "with": "com.infinum.kgene.sample.invoice.kgene.noDiscount"
+    },
+    {
+      "name": "Tax rate one point higher",
+      "description": "The tax rate applied to the taxable amount must be exactly the configured one.",
+      "target": { "package": "com.infinum.kgene.sample.invoice", "function": "taxFor" },
+      "action": "wrapCall",
+      "call": "**.TaxRate.percent",
+      "with": "com.infinum.kgene.sample.invoice.kgene.onePointMore"
+    },
+    {
+      "name": "Negative money never reported",
+      "description": "Money must report a negative amount as negative.",
+      "target": { "class": "Money", "function": "isNegative" },
+      "action": "returnValue",
+      "value": "false"
+    },
+    {
+      "name": "Empty invoice reports a phantom subtotal",
+      "description": "An invoice without items must total zero everywhere, not just in the amount due.",
+      "target": { "class": "Invoice", "function": "emptyTotals" },
+      "action": "wrapReturn",
+      "with": "com.infinum.kgene.sample.invoice.kgene.withPhantomSubtotal"
+    },
+    {
+      "name": "Mixed currencies added silently",
+      "description": "Adding or subtracting money of different currencies must be refused.",
+      "target": { "class": "Money", "function": "sameCurrency" },
+      "action": "removeCall",
+      "call": "kotlin.require"
+    }
+  ]
+}
