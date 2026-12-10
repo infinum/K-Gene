@@ -16,9 +16,17 @@ gradle.allprojects { p ->
             def manifest = new File(kmutDir, 'mutants.tsv')
             p.dependencies.add("kotlinCompilerPluginClasspath${cap}Main", p.files(pluginJar))
             p.dependencies.add("${t.name}MainImplementation", p.files(runtimeJar))
+            def rulesFile = props['kmut.rules'] ? new File(props['kmut.rules']) : new File(p.projectDir, 'kmut-mutants.json')
+            def customSources = props['kmut.customSources'] ? new File(props['kmut.customSources']) : new File(p.projectDir, 'src/kmut/kotlin')
+            if (customSources.isDirectory()) p.kotlin.sourceSets.getByName("${t.name}Main").kotlin.srcDir(customSources)
             def main = t.compilations.getByName('main')
             main.compileTaskProvider.configure { task ->
                 task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:manifest=${manifest.absolutePath}".toString()])
+                task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:module=${p.path}".toString()])
+                if (rulesFile.isFile()) {
+                    task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:rules=${rulesFile.absolutePath}".toString()])
+                    task.inputs.file(rulesFile)
+                }
                 ['excludeCalls', 'excludeFunctions'].each { option ->
                     def value = props["kmut.${option}".toString()]
                     if (value) task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:${option}=${value}".toString()])
@@ -44,6 +52,7 @@ gradle.allprojects { p ->
                              '--project-dir', p.rootDir.absolutePath, '--module', p.path, '--test-root'] + test.output.classesDirs.files.collect { it.absolutePath }
                     if (props['kmut.classes']) a += ['--classes', props['kmut.classes']]
                     if (props['kmut.timeoutFloor']) a += ['--timeout-floor', props['kmut.timeoutFloor']]
+                    if (props['kmut.operators']) a += ['--operators', props['kmut.operators']]
                     if (props.containsKey('kmut.fullMatrix')) a += ['--full-matrix']
                     task.args = a
                     println "kmut: junit-platform ${version}"

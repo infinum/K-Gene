@@ -128,7 +128,9 @@ class Report(
         append(timings.phases.entries.joinToString(",") { "${q(it.key)}:${it.value}" })
         append("},\"mutantPhase\":{\"testBodies\":$bodyMillis,\"timeouts\":$timedOutMillis,")
         append("\"overhead\":${maxOf(0, mutantWall - bodyMillis - timedOutMillis)},\"executions\":${results.sumOf { it.testsRun }}},")
-        append("\"tests\":[")
+        append("\"rules\":[")
+        append(manifest.rules.joinToString(",") { "{\"name\":${q(it.name)},\"description\":${q(it.description)},\"action\":${q(it.action)},\"sites\":${it.sites}}" })
+        append("],\"tests\":[")
         val killers = results.flatMap { it.killedBy }.groupingBy { it }.eachCount()
         append(
             baseline.tests.joinToString(",") { t ->
@@ -147,7 +149,7 @@ class Report(
             results.joinToString(",") { r ->
                 "{\"id\":${r.mutant.id},\"file\":${q(r.mutant.file)},\"line\":${r.mutant.line},\"function\":${q(r.mutant.function)}," +
                     "\"operator\":${q(r.mutant.operator)},\"change\":${q(r.mutant.description)},\"code\":${q(r.mutant.snippet)}," +
-                    "\"functionHash\":${q(r.mutant.functionHash)},\"status\":\"${r.status}\",\"killedBy\":[${r.killedBy.joinToString(",", transform = ::q)}]," +
+                    "\"functionHash\":${q(r.mutant.functionHash)},\"note\":${q(r.mutant.note)},\"status\":\"${r.status}\",\"killedBy\":[${r.killedBy.joinToString(",", transform = ::q)}]," +
                     "\"coveringTests\":${r.coveringTests},\"testsRun\":${r.testsRun},\"millis\":${r.wallMillis}}"
             },
         )

@@ -84,6 +84,10 @@
   .empty { color: var(--ink-2); padding: 24px 16px; }
   .scroll { max-height: 360px; overflow: auto; }
   .muted { color: var(--ink-2); }
+  .warn { color: var(--critical); font-weight: 600; }
+  #custom td { white-space: normal; }
+  #custom tbody tr { cursor: pointer; }
+  .mut .why { flex-basis: 100%; color: var(--ink-2); font-size: 12px; padding-left: 4px; }
   .tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--surface); padding: 6px 9px; border-radius: 6px; font-size: 12px; z-index: 10; display: none; max-width: 320px; }
   a.jump { color: inherit; text-decoration: underline dotted; cursor: pointer; }
   @media (max-width: 1100px) { .tiles { grid-template-columns: repeat(3, 1fr); } .row2, .main { grid-template-columns: 1fr; } }
@@ -104,6 +108,11 @@
       <h2>Mutants by operator</h2>
       <table id="ops"></table>
     </div>
+  </section>
+  <section class="card" id="customcard" style="margin-bottom:16px;display:none">
+    <h2>Custom mutants</h2>
+    <div class="muted" id="customnote" style="margin-bottom:8px"></div>
+    <table id="custom"></table>
   </section>
   <section class="filters card" style="padding:10px 14px">
     <input type="search" id="q" placeholder="Filter by file, function, code or test">
@@ -257,7 +266,8 @@ function mutRow(m) {
   const fn = m.function.split(".").pop();
   const who = m.status === "KILLED" || m.status === "TIMED_OUT" ? `by ${esc(m.killedBy[0] || "")}` :
     m.status === "SURVIVED" ? `${m.coveringTests} covering test${m.coveringTests === 1 ? "" : "s"} passed` : "";
-  return `<div class="mut ${m.status}"><span class="badge ${m.status}">${m.status.toLowerCase().replace("_", " ")}</span><code>${esc(m.change)}</code><span>in <b>${esc(fn)}</b></span><span class="meta">#${m.id} · ${who} · ${fmtMs(m.millis)}</span></div>`;
+  const why = m.operator === "CUSTOM" && m.note ? `<span class="why">custom: ${esc(m.note)}</span>` : "";
+  return `<div class="mut ${m.status}"><span class="badge ${m.status}">${m.status.toLowerCase().replace("_", " ")}</span><code>${esc(m.change)}</code><span>in <b>${esc(fn)}</b></span><span class="meta">#${m.id} · ${who} · ${fmtMs(m.millis)}</span>${why}</div>`;
 }
 
 function jump(file, line) {
@@ -278,6 +288,27 @@ $("slow").innerHTML = `<thead><tr><th>Where</th><th>Status</th><th class="num">T
   D.mutants.slice().sort((a, b) => b.millis - a.millis).slice(0, 40).map(m =>
     `<tr><td><a class="jump" data-f="${esc(m.file)}" data-l="${m.line}">${esc(short(m.file).split("/").pop())}:${m.line}</a> <span class="muted">${esc(m.change)}</span></td><td><span class="badge ${m.status}">${m.status.toLowerCase().replace("_", " ")}</span></td><td class="num">${fmtMs(m.millis)}</td></tr>`).join("") + "</tbody>";
 $("slow").querySelectorAll("a.jump").forEach(a => a.onclick = () => jump(a.dataset.f, +a.dataset.l));
+
+if ((D.rules || []).length) {
+  $("customcard").style.display = "";
+  const unmatched = D.rules.filter(r => r.sites === 0).length;
+  $("customnote").innerHTML = `${D.rules.length} rules from the rules file, ${D.mutants.filter(m => m.operator === "CUSTOM").length} mutants.` +
+    (unmatched ? ` <span class="warn">${unmatched} matched no code: check their target and call.</span>` : "") + " Click a row to see its mutants in the source.";
+  $("custom").innerHTML = `<thead><tr><th>Name</th><th>What it checks</th><th>Action</th><th class="num">Sites</th><th class="num">Killed</th><th class="num">Survived</th><th class="num">Timed out</th></tr></thead><tbody>` +
+    D.rules.map(r => {
+      const ms = D.mutants.filter(m => m.operator === "CUSTOM" && m.change === r.name);
+      const n = k => ms.filter(m => m.status === k).length;
+      const status = r.sites === 0 ? `<span class="warn">matched no code</span>` : (n("SURVIVED") ? `<span class="badge SURVIVED">${n("SURVIVED")}</span>` : "0");
+      return `<tr data-name="${esc(r.name)}"><td><b>${esc(r.name)}</b></td><td class="muted">${esc(r.description)}</td><td><code>${esc(r.action)}</code></td><td class="num">${r.sites}</td><td class="num">${n("KILLED")}</td><td class="num">${status}</td><td class="num">${n("TIMED_OUT")}</td></tr>`;
+    }).join("") + "</tbody>";
+  $("custom").querySelectorAll("tbody tr").forEach(tr => tr.onclick = () => {
+    Object.keys(state.on).forEach(k => { state.on[k] = true; });
+    document.querySelectorAll(".chip").forEach(ch => ch.classList.remove("off"));
+    state.op = "CUSTOM"; $("op").value = "CUSTOM"; state.q = tr.dataset.name.toLowerCase(); $("q").value = tr.dataset.name;
+    state.file = null; render();
+    document.querySelector(".main").scrollIntoView({ behavior: "smooth" });
+  });
+}
 
 render();
 </script>

@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.ir.builders.irTemporary
 import org.jetbrains.kotlin.ir.builders.irTrue
 import org.jetbrains.kotlin.ir.builders.irWhen
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -41,6 +42,7 @@ import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
+import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
@@ -80,6 +82,7 @@ data class Mutant(
     val description: String,
     val functionHash: String,
     val snippet: String,
+    val note: String = "",
 )
 
 class KmutConfig(
@@ -87,6 +90,8 @@ class KmutConfig(
     val idOffset: Int,
     val excludeCalls: Regex,
     val excludeFunctions: Regex?,
+    val module: String = "",
+    val rules: List<CustomRule> = emptyList(),
 )
 
 class KmutIrExtension(private val config: KmutConfig) : IrGenerationExtension {
@@ -97,13 +102,16 @@ class KmutIrExtension(private val config: KmutConfig) : IrGenerationExtension {
             CallableId(FqName("io.kmut.runtime"), Name.identifier("kmutCheck")),
         ).singleOrNull() ?: error("kmut: io.kmut.runtime.kmutCheck is not on the compile classpath")
         val mutants = mutableListOf<Mutant>()
-        moduleFragment.transformChildrenVoid(MutatingTransformer(pluginContext, check, mutants, config))
+        moduleFragment.transformChildrenVoid(MutatingTransformer(pluginContext, moduleFragment, check, mutants, config))
         val millis = (System.nanoTime() - started) / 1_000_000
         File(config.manifestPath).apply { parentFile.mkdirs() }.bufferedWriter().use { out ->
             out.write("#pluginMillis=$millis\n")
+            config.rules.forEach { rule ->
+                out.write("#rule=" + listOf(rule.name, rule.description, rule.action.jsonName, rule.sites).joinToString("\t") { it.toString().replace(Regex("[\t\r\n]+"), " ") } + "\n")
+            }
             mutants.forEach { m ->
                 out.write(
-                    listOf(m.id, m.file, m.line, m.function, m.operator, m.description, m.functionHash, m.snippet)
+                    listOf(m.id, m.file, m.line, m.function, m.operator, m.description, m.functionHash, m.snippet, m.note)
                         .joinToString("\t") { it.toString().replace(Regex("[\t\r\n]+"), " ") },
                 )
                 out.write("\n")
@@ -112,9 +120,19 @@ class KmutIrExtension(private val config: KmutConfig) : IrGenerationExtension {
     }
 }
 
-private class Replacement(val operator: String, val description: String, val build: IrBuilderWithScope.(List<IrExpression?>) -> IrExpression)
+private class Replacement(
+    val operator: String,
+    val description: String,
+    val note: String = "",
+    val build: IrBuilderWithScope.(List<IrExpression?>) -> IrExpression,
+)
 
-private class ValueOption(val operator: String, val description: String, val build: IrBuilderWithScope.(() -> IrExpression) -> IrExpression)
+private class ValueOption(
+    val operator: String,
+    val description: String,
+    val note: String = "",
+    val build: IrBuilderWithScope.(() -> IrExpression) -> IrExpression,
+)
 
 private val ARITHMETIC_SWAPS = mapOf(
     "plus" to "minus", "minus" to "plus", "times" to "div", "div" to "times", "inc" to "dec", "dec" to "inc",
@@ -172,6 +190,7 @@ private val ROUNDING_SWAPS = mapOf(
 
 private class MutatingTransformer(
     private val context: IrPluginContext,
+    private val moduleFragment: IrModuleFragment,
     private val check: IrSimpleFunctionSymbol,
     private val mutants: MutableList<Mutant>,
     private val config: KmutConfig,
@@ -270,6 +289,7 @@ private class MutatingTransformer(
         replacements += copyFieldDrops(expression)
         replacements += scaleChanges(expression)
         replacements += argumentSwaps(expression)
+        replacements += customCallReplacements(expression)
 
         return if (replacements.isEmpty()) expression else mutate(expression, replacements)
     }
@@ -282,7 +302,7 @@ private class MutatingTransformer(
         val value = expression.value
         if (value.startOffset < 0 || value.type.isNothing()) return expression
         val returnType = target.returnType
-        val options = returnValueOptions(returnType, value)
+        val options = returnValueOptions(returnType, value) + customReturnOptions(returnType, value)
         if (options.isEmpty()) return expression
         expression.value = switchValue(value, returnType, options)
         return expression
@@ -341,6 +361,7 @@ private class MutatingTransformer(
         if (!inMutableCode || expression.startOffset < 0) return expression
         val entry = expression.symbol.owner
         val enumClass = entry.parent as? IrClass ?: return expression
+        customEnumReplacement(expression, entry, enumClass)?.let { return it }
         if (enumClass.name.asString() != "RoundingMode") return expression
         val targets = ROUNDING_SWAPS[entry.name.asString()].orEmpty().mapNotNull { target ->
             enumClass.declarations.filterIsInstance<IrEnumEntry>().firstOrNull { it.name.asString() == target }
@@ -355,6 +376,135 @@ private class MutatingTransformer(
                 } + irElseBranch(expression),
             )
         }
+    }
+
+    private var stringTemplateDepth = 0
+
+    override fun visitStringConcatenation(expression: IrStringConcatenation): IrExpression {
+        stringTemplateDepth++
+        try {
+            return super.visitStringConcatenation(expression)
+        } finally {
+            stringTemplateDepth--
+        }
+    }
+
+    override fun visitConst(expression: IrConst): IrExpression {
+        if (!inMutableCode || expression.startOffset < 0 || stringTemplateDepth > 0) return expression
+        val rule = config.rules.firstOrNull {
+            it.action == CustomAction.REPLACE_CONSTANT && it.from == expression.value?.toString() && inScope(it)
+        } ?: return expression
+        rule.sites++
+        val id = register(expression, "CUSTOM", rule.name, rule.description)
+        return builder(expression).run {
+            irWhen(expression.type, listOf(irBranch(checkCall(id), constantOf(expression.type, rule.to!!, rule)), irElseBranch(expression)))
+        }
+    }
+
+    private fun inScope(rule: CustomRule): Boolean {
+        if (rule.module?.matches(config.module) == false) return false
+        if (rule.packageName?.matches(file.packageFqName.asString()) == false) return false
+        val named = functions.lastOrNull { !it.name.isSpecial } ?: functions.firstOrNull() ?: return false
+        if (rule.functionName?.matches(named.name.asString()) == false) return false
+        rule.className?.let { pattern ->
+            val owner = generateSequence(named.parent) { (it as? IrDeclaration)?.parent }.filterIsInstance<IrClass>().firstOrNull()
+                ?: return false
+            if (!pattern.matches(owner.name.asString()) && !pattern.matches(owner.fqNameWhenAvailable?.asString().orEmpty())) return false
+        }
+        return true
+    }
+
+    private fun matchesCall(rule: CustomRule, callee: IrSimpleFunction): Boolean {
+        val pattern = rule.call ?: return false
+        val names = listOfNotNull(
+            callee.kotlinFqName.asString(),
+            callee.correspondingPropertySymbol?.owner?.fqNameWhenAvailable?.asString(),
+        )
+        return names.any(pattern::matches)
+    }
+
+    private fun customCallReplacements(call: IrCall): List<Replacement> {
+        val callee = call.symbol.owner
+        return config.rules
+            .filter { (it.action == CustomAction.REPLACE_CALL || it.action == CustomAction.WRAP_CALL) && matchesCall(it, callee) && inScope(it) }
+            .map { rule ->
+                rule.sites++
+                if (rule.action == CustomAction.REPLACE_CALL) {
+                    val replacement = resolveFunction(rule, call.arguments.size)
+                    Replacement("CUSTOM", rule.name, rule.description) { args -> callWith(replacement, call.type, args) }
+                } else {
+                    val wrapper = resolveFunction(rule, 1)
+                    Replacement("CUSTOM", rule.name, rule.description) { args ->
+                        irCall(wrapper, call.type).apply { arguments[0] = callWith(call.symbol, call.type, args, call.typeArguments.toList()) }
+                    }
+                }
+            }
+    }
+
+    private fun customReturnOptions(returnType: IrType, value: IrExpression): List<ValueOption> =
+        config.rules
+            .filter { (it.action == CustomAction.RETURN_VALUE || it.action == CustomAction.WRAP_RETURN) && inScope(it) }
+            .filterNot { it.action == CustomAction.RETURN_VALUE && value is IrConst && value.value.toString() == it.value?.removeSurrounding("\"") }
+            .map { rule ->
+                rule.sites++
+                if (rule.action == CustomAction.RETURN_VALUE) {
+                    ValueOption("CUSTOM", rule.name, rule.description) { constantOf(returnType, rule.value!!, rule) }
+                } else {
+                    val wrapper = resolveFunction(rule, 1)
+                    ValueOption("CUSTOM", rule.name, rule.description) { get -> irCall(wrapper, returnType).apply { arguments[0] = get() } }
+                }
+            }
+
+    private fun customEnumReplacement(expression: IrGetEnumValue, entry: IrEnumEntry, enumClass: IrClass): IrExpression? {
+        val names = listOf("${enumClass.name}.${entry.name}", "${enumClass.fqNameWhenAvailable}.${entry.name}")
+        val rule = config.rules.firstOrNull { it.action == CustomAction.REPLACE_ENUM && it.from in names && inScope(it) } ?: return null
+        val targetName = rule.to!!.substringAfterLast('.')
+        val target = enumClass.declarations.filterIsInstance<IrEnumEntry>().firstOrNull { it.name.asString() == targetName }
+            ?: error("kmut: mutant \"${rule.name}\": ${enumClass.name} has no entry $targetName")
+        rule.sites++
+        val id = register(expression, "CUSTOM", rule.name, rule.description)
+        return builder(expression).run {
+            irWhen(
+                expression.type,
+                listOf(
+                    irBranch(checkCall(id), IrGetEnumValueImpl(startOffset, endOffset, expression.type, target.symbol)),
+                    irElseBranch(expression),
+                ),
+            )
+        }
+    }
+
+    private fun IrBuilderWithScope.constantOf(type: IrType, text: String, rule: CustomRule): IrExpression {
+        val where = "kmut: mutant \"${rule.name}\""
+        return when {
+            text == "null" -> if (type.isMarkedNullable()) irNull(type) else error("$where: cannot use null for non-null ${type.classFqName}")
+            text == "empty" || text.startsWith("empty") -> emptyCollection(type)?.second?.invoke(this)
+                ?: error("$where: \"$text\" needs a List, Set or Map type, not ${type.classFqName}")
+            type.isBoolean() -> if (text.toBooleanStrictOrNull() == true) irTrue() else if (text == "false") irFalse() else error("$where: \"$text\" is not a Boolean")
+            type.isString() -> irString(text.removeSurrounding("\""))
+            type.isInt() -> irInt(text.toIntOrNull() ?: error("$where: \"$text\" is not an Int"))
+            type.isLong() -> IrConstImpl.long(startOffset, endOffset, type, text.removeSuffix("L").toLongOrNull() ?: error("$where: \"$text\" is not a Long"))
+            type.isDouble() -> IrConstImpl.double(startOffset, endOffset, type, text.toDoubleOrNull() ?: error("$where: \"$text\" is not a Double"))
+            type.isFloat() -> IrConstImpl.float(startOffset, endOffset, type, text.removeSuffix("f").toFloatOrNull() ?: error("$where: \"$text\" is not a Float"))
+            else -> error("$where: cannot build the value \"$text\" for type ${type.classFqName}; use a wrapReturn function instead")
+        }
+    }
+
+    private fun resolveFunction(rule: CustomRule, arity: Int): IrSimpleFunctionSymbol {
+        val fqName = FqName(rule.with!!)
+        @Suppress("DEPRECATION")
+        val referenced = context.referenceFunctions(CallableId(fqName.parent(), fqName.shortName())).map { it.owner }
+        val candidates = (referenced + localFunctions[fqName.asString()].orEmpty()).distinct()
+        return candidates.firstOrNull { it.parameters.size == arity }?.symbol ?: error(
+            "kmut: mutant \"${rule.name}\": no function ${rule.with} taking $arity parameter(s). " +
+                "Found: ${candidates.map { f -> f.parameters.joinToString(prefix = "${f.name}(", postfix = ")") { it.type.classFqName?.shortName()?.asString() ?: "?" } }.ifEmpty { listOf("nothing") }}. " +
+                "replaceCall passes every argument of the call in order, receivers first; wrapCall and wrapReturn pass the one value.",
+        )
+    }
+
+    private val localFunctions: Map<String, List<IrSimpleFunction>> by lazy {
+        moduleFragment.files.flatMap { it.declarations }.filterIsInstance<IrSimpleFunction>()
+            .groupBy { it.fqNameWhenAvailable?.asString().orEmpty() }
     }
 
     override fun visitWhen(expression: IrWhen): IrExpression {
@@ -442,8 +592,14 @@ private class MutatingTransformer(
         statements.replaceAll { statement ->
             if (statement !is IrCall || statement.startOffset < 0 || !statement.type.isUnit()) return@replaceAll statement
             val callee = statement.symbol.owner
-            if (config.excludeCalls.matches(callee.kotlinFqName.asString())) return@replaceAll statement
-            val id = register(statement, "REMOVE_CALL", "remove call to ${callee.name}")
+            val custom = config.rules.firstOrNull { it.action == CustomAction.REMOVE_CALL && matchesCall(it, callee) && inScope(it) }
+            if (custom == null && config.excludeCalls.matches(callee.kotlinFqName.asString())) return@replaceAll statement
+            val id = if (custom != null) {
+                custom.sites++
+                register(statement, "CUSTOM", custom.name, custom.description)
+            } else {
+                register(statement, "REMOVE_CALL", "remove call to ${callee.name}")
+            }
             builder(statement).run { irIfThen(builtIns.unitType, not(checkCall(id)), statement) }
         }
     }
@@ -590,7 +746,7 @@ private class MutatingTransformer(
     }
 
     private fun mutate(original: IrCall, replacements: List<Replacement>): IrExpression {
-        val ids = replacements.map { register(original, it.operator, it.description) }
+        val ids = replacements.map { register(original, it.operator, it.description, it.note) }
         return builder(original).irBlock(resultType = original.type) {
             val temps = original.arguments.map { argument -> argument?.let { irTemporary(it) } }
             val args = { temps.map { temp -> temp?.let { irGet(it) } } }
@@ -602,7 +758,7 @@ private class MutatingTransformer(
     }
 
     private fun switchValue(original: IrExpression, resultType: IrType, options: List<ValueOption>): IrExpression {
-        val ids = options.map { register(original, it.operator, it.description) }
+        val ids = options.map { register(original, it.operator, it.description, it.note) }
         return builder(original).irBlock(resultType = resultType) {
             val temp = irTemporary(original)
             val branches = options.mapIndexed { index, option -> irBranch(checkCall(ids[index]), option.build(this) { irGet(temp) }) }
@@ -629,7 +785,7 @@ private class MutatingTransformer(
     private fun builder(element: IrElement) =
         DeclarationIrBuilder(context, currentScope!!.scope.scopeOwnerSymbol, element.startOffset, element.endOffset)
 
-    private fun register(element: IrElement, operator: String, description: String): Int {
+    private fun register(element: IrElement, operator: String, description: String, note: String = ""): Int {
         val id = nextId++
         val outer = functions.firstOrNull { !it.name.isSpecial } ?: functions.first()
         val named = functions.lastOrNull { !it.name.isSpecial } ?: outer
@@ -642,6 +798,7 @@ private class MutatingTransformer(
             description = description,
             functionHash = hash(sourceOf(outer.startOffset, outer.endOffset)),
             snippet = sourceOf(element.startOffset, element.endOffset).take(160),
+            note = note,
         )
         return id
     }
