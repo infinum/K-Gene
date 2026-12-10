@@ -1,0 +1,49 @@
+def props = gradle.startParameter.projectProperties
+def modules = (props['kmut'] ?: '').split(',').collect { it.trim() }.findAll { it }
+if (modules.isEmpty()) return
+
+def home = buildscript.sourceFile.parentFile
+def pluginJar = new File(home, 'compiler-plugin/build/libs/compiler-plugin.jar')
+def runtimeJar = new File(home, 'runtime/build/libs/runtime.jar')
+def runnerJar = new File(home, 'runner/build/libs/runner.jar')
+
+gradle.allprojects { p ->
+    if (!(p.path in modules)) return
+    p.plugins.withId('org.jetbrains.kotlin.multiplatform') {
+        p.kotlin.targets.matching { it.platformType.name() == 'jvm' }.all { t ->
+            def cap = t.name.capitalize()
+            def kmutDir = new File(p.buildDir, 'kmut')
+            def manifest = new File(kmutDir, 'mutants.tsv')
+            p.dependencies.add("kotlinCompilerPluginClasspath${cap}Main", p.files(pluginJar))
+            p.dependencies.add("${t.name}MainImplementation", p.files(runtimeJar))
+            def main = t.compilations.getByName('main')
+            main.compileTaskProvider.configure { task ->
+                task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:manifest=${manifest.absolutePath}".toString()])
+                task.outputs.upToDateWhen { false }
+            }
+            def test = t.compilations.getByName('test')
+            p.tasks.register('kmutRun', JavaExec) { task ->
+                task.group = 'verification'
+                task.description = 'Runs kmut mutation testing on the jvm target'
+                task.mainClass.set('io.kmut.runner.MainKt')
+                task.classpath = p.files(runnerJar, runtimeJar) + test.output.allOutputs + test.runtimeDependencyFiles
+                task.dependsOn(test.output.allOutputs, test.runtimeDependencyFiles)
+                task.maxHeapSize = '3g'
+                task.outputs.upToDateWhen { false }
+                task.doFirst {
+                    def engine = p.configurations.getByName("${t.name}TestRuntimeClasspath").resolvedConfiguration.resolvedArtifacts
+                        .find { it.moduleVersion.id.group == 'org.junit.platform' && it.moduleVersion.id.name == 'junit-platform-engine' }
+                    def version = engine?.moduleVersion?.id?.version ?: '1.10.1'
+                    def launcher = p.configurations.detachedConfiguration(p.dependencies.create("org.junit.platform:junit-platform-launcher:${version}"))
+                    task.classpath = task.classpath + launcher
+                    def a = ['--manifest', manifest.absolutePath, '--report-dir', new File(kmutDir, 'report').absolutePath,
+                             '--project-dir', p.rootDir.absolutePath, '--test-root'] + test.output.classesDirs.files.collect { it.absolutePath }
+                    if (props['kmut.classes']) a += ['--classes', props['kmut.classes']]
+                    if (props.containsKey('kmut.fullMatrix')) a += ['--full-matrix']
+                    task.args = a
+                    println "kmut: junit-platform ${version}"
+                }
+            }
+        }
+    }
+}
