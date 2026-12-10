@@ -26,6 +26,7 @@ class Options(
     val classPattern: String,
     val fullMatrix: Boolean,
     val timeoutFactor: Long,
+    val timeoutFloorMillis: Long,
 )
 
 fun main(args: Array<String>) {
@@ -80,6 +81,7 @@ private fun parseOptions(args: Array<String>): Options {
         classPattern = values["classes"]?.singleOrNull() ?: ".*",
         fullMatrix = "full-matrix" in values,
         timeoutFactor = values["timeout-factor"]?.singleOrNull()?.toLong() ?: 10,
+        timeoutFloorMillis = values["timeout-floor"]?.singleOrNull()?.toLong() ?: 2_000,
     )
 }
 
@@ -212,7 +214,7 @@ private class MutantExecutor(private val options: Options) {
         try {
             for (test in covering) {
                 testsRun++
-                val outcome = runOne(test, timeoutMillis = maxOf(2_000, test.millis * options.timeoutFactor))
+                val outcome = runOne(test, timeoutMillis = maxOf(options.timeoutFloorMillis, test.millis * options.timeoutFactor))
                 testMillis += outcome.millis
                 if (outcome.timedOut) {
                     status = Status.TIMED_OUT
