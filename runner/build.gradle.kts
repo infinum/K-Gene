@@ -16,11 +16,31 @@ kotlin {
 
 tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
-sourceSets {
-    main {
-        kotlin.exclude("io/kgene/**")
-        resources.exclude("kgene/**")
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("${property("GROUP")}:kgene-runtime")).using(module("${property("GROUP")}:runtime:${property("VERSION_NAME")}"))
     }
+}
+
+val fixture: SourceSet by sourceSets.creating
+
+dependencies {
+    compileOnly("${property("GROUP")}:kgene-runtime:${property("VERSION_NAME")}")
+    compileOnly(libs.junit.platform.launcher)
+
+    testImplementation("${property("GROUP")}:kgene-runtime:${property("VERSION_NAME")}")
+    testImplementation(kotlin("test"))
+    testImplementation(libs.junit.jupiter)
+    testImplementation(libs.junit.platform.launcher)
+    testImplementation(fixture.output)
+
+    "fixtureImplementation"("${property("GROUP")}:kgene-runtime:${property("VERSION_NAME")}")
+    "fixtureImplementation"(libs.junit.jupiter)
+}
+
+tasks.test {
+    useJUnitPlatform()
+    systemProperty("kgene.fixture.classes", fixture.output.classesDirs.asPath)
 }
 
 mavenPublishing { coordinates(artifactId = "kgene-runner") }

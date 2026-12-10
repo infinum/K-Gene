@@ -1,8 +1,8 @@
-package io.kgene.runner
+package com.infinum.kgene.runner
 
 import java.io.File
 
-class Report(
+internal class Report(
     private val options: Options,
     private val manifest: Manifest,
     private val baseline: Baseline,
@@ -137,7 +137,7 @@ class Report(
                 "{\"name\":${q(t.name)},\"millis\":${t.millis},\"passed\":${t.passed},\"reaches\":${t.coverage.size},\"kills\":${killers[t.name] ?: 0}}"
             },
         )
-        append("],\"sources\":{")
+        append("],\"baselineFailing\":[${baseline.failing.joinToString(",") { q(it.name) }}],\"sources\":{")
         append(
             results.map { it.mutant.file }.distinct().mapNotNull { path ->
                 val file = File(path).let { if (it.isAbsolute) it else File(options.projectDir, path) }
