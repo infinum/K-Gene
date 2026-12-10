@@ -1,0 +1,12 @@
+public final class com/infinum/kgene/runtime/KgeneKt {
+	public static final fun kgeneCheck (I)Z
+}
+
+public final class com/infinum/kgene/runtime/KgeneState {
+	public static final field INSTANCE Lcom/infinum/kgene/runtime/KgeneState;
+	public static field active I
+	public static field recording Z
+	public final fun drainHits ()[I
+	public final fun hit (I)V
+}
+
