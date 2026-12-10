@@ -26,8 +26,8 @@ public class KgeneSupportPlugin : DevKitSupportPlugin(PluginInfo.PLUGIN_INFO) {
             rules.convention(layout.projectDirectory.file("kgene-mutants.json"))
             customSources.convention(layout.projectDirectory.dir("src/kgene/kotlin"))
         }
-        plugins.withType(KotlinBasePlugin::class.java).configureEach { requireSupportedKotlin(it.pluginVersion) }
         if (!isSelected()) return
+        plugins.withType(KotlinBasePlugin::class.java).configureEach { requireSupportedKotlin(it.pluginVersion) }
         val settings = KgeneSettings(this, extension)
         pluginManager.withPlugin(KOTLIN_JVM_PLUGIN) {
             configureMutatedTarget(extensions.getByType(KotlinJvmExtension::class.java).target, settings)

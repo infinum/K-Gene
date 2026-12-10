@@ -2,10 +2,14 @@ package com.infinum.kgene.gradle
 
 import com.autonomousapps.kit.GradleBuilder.build
 import com.autonomousapps.kit.GradleBuilder.buildAndFail
+import com.autonomousapps.kit.Source
+import java.io.File
 import kotlin.test.assertContains
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.assertOutputContains
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.source as devKitSource
 import org.junit.Test
 
 class KgenePluginTest {
@@ -49,9 +53,47 @@ class KgenePluginTest {
     @Test
     fun kotlin21Fails() {
         val project = KgeneProject(kotlinVersion = "2.1.21").gradleProject
-        val result = buildAndFail(project.rootDir, "build")
+        val result = buildAndFail(project.rootDir, "build", "-Pkgene")
 
         result.assertOutputContains("2.2.0")
+    }
+
+    @Test
+    fun kotlin21WithoutFlagBuilds() {
+        val project = KgeneProject(kotlinVersion = "2.1.21").gradleProject
+        build(project.rootDir, "build")
+
+        assertFalse(project.rootDir.calculatorClass().callsKgeneCheck())
+    }
+
+    @Test
+    fun changedSourceKeepsEveryMutantInTheManifest() {
+        val project = KgeneProject(extraSources = listOf(scaler(2))).gradleProject
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+        project.rootDir.resolve("src/main/kotlin/test/Scaler.kt").writeText(scaler(3).source)
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        val rows = project.rootDir.kgeneManifestRows()
+        assertEquals(setOf("Calculator.kt", "Scaler.kt"), rows.map { File(it[1]).name }.toSet())
+        assertEquals(rows.size, rows.map { it[0] }.toSet().size)
+    }
+
+    @Test
+    fun customSourcesProvideReplacementFunctions() {
+        val replacement = devKitSource("fun plusOne(value: Int): Int = value + 1", packageName = "test.kgene", sourceSet = "kgene")
+        val project = KgeneProject(extraSources = listOf(replacement)).gradleProject
+        project.rootDir.resolve("kgene-mutants.json").writeText(PLUS_ONE_RULE)
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        assertTrue("CUSTOM" in project.rootDir.reportedOperators())
+    }
+
+    @Test
+    fun propertyOverridesExtension() {
+        val project = KgeneProject(extraBuildScript = "kgene { operators.set(\"RETURN_VALUE\") }\n").gradleProject
+        build(project.rootDir, "kgeneRun", "-Pkgene", "-Pkgene.operators=MATH")
+
+        assertEquals(setOf("MATH"), project.rootDir.reportedOperators())
     }
 
     @Test
@@ -71,3 +113,20 @@ class KgenePluginTest {
         assertContains(project.rootDir.kgeneReport().readText(), MUTANTS_PRESENT)
     }
 }
+
+private fun scaler(factor: Int): Source = devKitSource("class Scaler {\n    fun scale(value: Int): Int = value * $factor\n}")
+
+private val PLUS_ONE_RULE =
+    """
+    {
+      "mutants": [
+        {
+          "name": "Sum one higher",
+          "description": "The sum must be exact.",
+          "target": { "class": "Calculator", "function": "add" },
+          "action": "wrapReturn",
+          "with": "test.kgene.plusOne"
+        }
+      ]
+    }
+    """.trimIndent()

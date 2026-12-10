@@ -3,8 +3,6 @@ package com.infinum.kgene.gradle
 import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.Source
 import com.autonomousapps.kit.gradle.Plugin
-import com.autonomousapps.kit.gradle.Repositories
-import com.autonomousapps.kit.gradle.Repository
 import java.io.File
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.AbstractDevKitGradleProject
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.pluginUnderTestVersion
@@ -17,12 +15,11 @@ internal open class KgeneProject(
     multiplatform: Boolean = false,
     private val testFramework: TestFramework = TestFramework.JUNIT5,
     private val readOnlyConfigurationCache: Boolean = true,
+    private val extraSources: List<Source> = emptyList(),
+    private val extraBuildScript: String = "",
 ) : AbstractDevKitGradleProject(kotlinVersion, multiplatform) {
     override val pluginUnderTest: Plugin
         get() = Plugin("com.infinum.kgene", pluginUnderTestVersion)
-
-    override fun repositories(defaults: List<Repository>): Repositories =
-        super.repositories(defaults + Repository.MAVEN_LOCAL)
 
     override val extraGradleProperties: List<String>
         get() = super.extraGradleProperties.filter { readOnlyConfigurationCache || "configuration-cache.read-only" !in it }
@@ -37,9 +34,10 @@ internal open class KgeneProject(
                 else -> JVM_JUNIT5
             },
         )
+        append(extraBuildScript)
     }
 
-    override fun sources(): List<Source> = calculatorSources(multiplatform, testFramework)
+    override fun sources(): List<Source> = calculatorSources(multiplatform, testFramework) + extraSources
 
     fun moduleProject(vararg paths: String): GradleProject = multiModuleProject {
         root {}
@@ -118,6 +116,12 @@ internal fun File.calculatorClass(target: String? = null): File =
 
 internal fun File.callsKgeneCheck(): Boolean = readBytes().toString(Charsets.ISO_8859_1).contains("kgeneCheck")
 
+internal fun File.kgeneManifestRows(): List<List<String>> =
+    resolve("build/kgene/mutants.tsv").readLines().filterNot { it.startsWith("#") || it.isBlank() }.map { it.split('\t') }
+
 internal fun File.kgeneReport(): File = resolve("build/kgene/report/kgene-report.json")
+
+internal fun File.reportedOperators(): Set<String> =
+    Regex("\"operator\":\"([A-Z_]+)\"").findAll(kgeneReport().readText()).map { it.groupValues[1] }.toSet()
 
 internal val MUTANTS_PRESENT = Regex("\"mutants\":\\[\\{")
