@@ -19,6 +19,10 @@ gradle.allprojects { p ->
             def main = t.compilations.getByName('main')
             main.compileTaskProvider.configure { task ->
                 task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:manifest=${manifest.absolutePath}".toString()])
+                ['excludeCalls', 'excludeFunctions'].each { option ->
+                    def value = props["kmut.${option}".toString()]
+                    if (value) task.compilerOptions.freeCompilerArgs.addAll(['-P', "plugin:kmut:${option}=${value}".toString()])
+                }
                 task.outputs.upToDateWhen { false }
             }
             def test = t.compilations.getByName('test')
