@@ -28,11 +28,14 @@ import org.jetbrains.kotlin.ir.expressions.IrBlock
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.expressions.IrCallableReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrElseBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrReturn
+import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
 import org.jetbrains.kotlin.ir.expressions.IrSetValue
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
@@ -40,6 +43,7 @@ import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.isNothing
+import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
@@ -244,13 +248,38 @@ internal class MutatingTransformer(
     private fun mutate(original: IrCall, replacements: List<Replacement>): IrExpression {
         val ids = replacements.map { register(original, it.operator, it.description, it.note) }
         return builder(original).irBlock(resultType = original.type) {
-            val temps = original.arguments.map { argument -> argument?.let { irTemporary(it) } }
-            val args = { temps.map { temp -> temp?.let { irGet(it) } } }
+            val inlined = inlinedArguments(original)
+            val temps = original.arguments.mapIndexed { index, argument -> argument?.takeUnless { index in inlined }?.let { irTemporary(it) } }
+            val args = {
+                original.arguments.mapIndexed { index, argument ->
+                    if (index in inlined) argument?.copyInlinedArgument() else temps[index]?.let { irGet(it) }
+                }
+            }
             val branches = replacements.mapIndexed { index, replacement ->
                 irBranch(checkCall(ids[index]), replacement.build(this, args()))
             }
             +irWhen(original.type, branches + irElseBranch(callWith(original.symbol, original.type, args(), original.typeArguments.toList())))
         }
+    }
+
+    private fun inlinedArguments(call: IrCall): Set<Int> {
+        val callee = call.symbol.owner
+        if (!callee.isInline) return emptySet()
+        return callee.parameters.indices.filterTo(mutableSetOf()) { index ->
+            !callee.parameters[index].isNoinline && call.arguments[index].isInlinableFunction()
+        }
+    }
+
+    private fun IrExpression?.isInlinableFunction() =
+        this is IrFunctionExpression || this is IrCallableReference<*> || this is IrRichFunctionReference
+
+    private fun IrExpression.copyInlinedArgument(): IrExpression {
+        val parent = when (this) {
+            is IrFunctionExpression -> function.parent
+            is IrRichFunctionReference -> invokeFunction.parent
+            else -> null
+        }
+        return deepCopyWithSymbols(parent)
     }
 
     private fun switchValue(original: IrExpression, resultType: IrType, options: List<ValueOption>): IrExpression {
