@@ -43,7 +43,8 @@ internal fun run(options: Options): Int {
         System.err.println(NO_ENGINE_MESSAGE)
         return EXIT_NO_ENGINE
     }
-    val baseline = timings.measure("baseline run with coverage") { BaselineRecorder(plan).run(launcher) }
+    val mutantIds = mutants.mutants.mapTo(mutableSetOf(), MutantInfo::id)
+    val baseline = timings.measure("baseline run with coverage") { BaselineRecorder(plan, mutantIds).run(launcher) }
     println("kgene: ${mutants.mutants.size} mutants, ${baseline.tests.size} tests (${baseline.failing.size} failing in baseline)")
 
     val executor = MutantExecutor(options)

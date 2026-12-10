@@ -32,7 +32,7 @@ public class KgeneSupportPlugin : DevKitSupportPlugin(PluginInfo.PLUGIN_INFO) {
         }
         if (!isSelected()) return
         plugins.withType(KotlinBasePlugin::class.java).configureEach { requireSupportedKotlin(it.pluginVersion) }
-        settings = KgeneSettings(this, extension)
+        settings = KgeneSettings(this, extension, mutantIdOffset(selectedModulePaths(), path))
         pluginManager.withPlugin(KOTLIN_JVM_PLUGIN) {
             configureMutatedTarget(extensions.getByType(KotlinJvmExtension::class.java).target, settings, RUN_TASK_NAME)
         }
@@ -61,7 +61,15 @@ private const val DEFAULT_TIMEOUT_FLOOR_MILLIS = 2_000L
 private const val FALLBACK_JUNIT_PLATFORM_VERSION = "1.10.1"
 private const val JUNIT_PLATFORM_GROUP = "org.junit.platform"
 
-private fun Project.isSelected(): Boolean = selectedModules(providers.gradleProperty("kgene").orNull).includes(path)
+private fun Project.selection(): KgeneSelection = selectedModules(providers.gradleProperty("kgene").orNull)
+
+private fun Project.isSelected(): Boolean = selection().includes(path)
+
+private fun Project.selectedModulePaths(): Collection<String> =
+    when (val selection = selection()) {
+        is KgeneSelection.Modules -> selection.paths
+        else -> rootProject.allprojects.map(Project::getPath)
+    }
 
 private fun requireSupportedKotlin(kotlinVersion: String) {
     if (KotlinToolingVersion(kotlinVersion) < KotlinToolingVersion(BuildConfig.MINIMUM_KOTLIN_VERSION)) {

@@ -54,6 +54,15 @@ class RunnerEndToEndTest {
         assertContains(json, "\"killedBy\":[\"CalculatorTests.killsTheMutant()\"]")
     }
 
+    @Test
+    fun coverageCountsOnlyTheMutantsOfThisManifest() {
+        run(options(fixtureClasses))
+
+        val json = File(dir, "report/kgene-report.json").readText()
+        assertContains(json, "{\"name\":\"CrasherTests.allocatesTheRequestedSize()\",")
+        assertFalse(Regex("\"name\":\"CrasherTests[^}]*\"reaches\":[1-9]").containsMatchIn(json))
+    }
+
     private fun request() =
         LauncherDiscoveryRequestBuilder.request().selectors(DiscoverySelectors.selectClasspathRoots(setOf(dir.toPath()))).build()
 

@@ -54,6 +54,15 @@ internal class KgeneConfig(
     val rules: List<CustomRule> = emptyList(),
 )
 
+internal const val MUTANTS_PER_MODULE = 1 shl 20
+
+internal fun checkMutantCount(count: Int, module: String) {
+    check(count <= MUTANTS_PER_MODULE) {
+        "kgene: module '$module' has $count mutants, but a module's id range holds at most 1,048,576. " +
+            "Exclude functions with -Pkgene.excludeFunctions or split the module."
+    }
+}
+
 internal class KgeneIrExtension(private val config: KgeneConfig) : IrGenerationExtension {
     override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
         val started = System.nanoTime()
@@ -61,6 +70,7 @@ internal class KgeneIrExtension(private val config: KgeneConfig) : IrGenerationE
             .singleOrNull() ?: error("kgene: com.infinum.kgene.runtime.kgeneCheck is not on the compile classpath")
         val mutants = mutableListOf<MutantRecord>()
         moduleFragment.transformChildrenVoid(MutatingTransformer(pluginContext, moduleFragment, check, mutants, config))
+        checkMutantCount(mutants.size, config.module)
         val millis = (System.nanoTime() - started) / 1_000_000
         ManifestWriter.write(File(config.manifestPath), mutants, config.rules, millis)
     }

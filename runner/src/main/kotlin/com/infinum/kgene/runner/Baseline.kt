@@ -16,7 +16,7 @@ internal class Baseline(val tests: List<TestInfo>) {
     }.mapValues { (_, tests) -> tests.sortedBy { it.millis } }
 }
 
-internal class BaselineRecorder(private val plan: TestPlan) : TestExecutionListener {
+internal class BaselineRecorder(private val plan: TestPlan, private val mutantIds: Set<Int>) : TestExecutionListener {
     private val started = mutableMapOf<String, Long>()
     private val hitsByTest = mutableMapOf<String, MutableSet<Int>>()
     private val containerHits = mutableMapOf<String, MutableSet<Int>>()
@@ -30,7 +30,7 @@ internal class BaselineRecorder(private val plan: TestPlan) : TestExecutionListe
         KgeneState.recording = false
         return Baseline(
             results.map { (id, result) ->
-                TestInfo(id, describe(identifiers.getValue(id)), result.first, result.second, hitsByTest[id].orEmpty())
+                TestInfo(id, describe(identifiers.getValue(id)), result.first, result.second, hitsByTest[id].orEmpty() intersect mutantIds)
             },
         )
     }

@@ -10,7 +10,7 @@ import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 
-internal class KgeneSettings(private val project: Project, extension: KgeneExtension) {
+internal class KgeneSettings(private val project: Project, extension: KgeneExtension, private val idOffset: Int) {
     val multipleTargets: Property<Boolean> = project.objects.property(Boolean::class.java).convention(false)
     private val properties = project.providers
     private val projectDirectory = project.layout.projectDirectory
@@ -41,7 +41,11 @@ internal class KgeneSettings(private val project: Project, extension: KgeneExten
         val rulesOption = rules.map { file -> listOfNotNull(file.takeIf(File::isFile)?.let { SubpluginOption("rules", it.absolutePath) }) }
             .orElse(emptyList())
         return manifest(target).zip(rulesOption) { manifestFile, rulesOptions ->
-            listOf(SubpluginOption("manifest", manifestFile.asFile.absolutePath), SubpluginOption("module", modulePath)) + rulesOptions
+            listOf(
+                SubpluginOption("manifest", manifestFile.asFile.absolutePath),
+                SubpluginOption("module", modulePath),
+                SubpluginOption("idOffset", idOffset.toString()),
+            ) + rulesOptions
         }.zip(excluded, List<SubpluginOption>::plus)
     }
 

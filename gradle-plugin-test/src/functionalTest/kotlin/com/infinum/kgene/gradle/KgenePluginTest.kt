@@ -43,6 +43,22 @@ class KgenePluginTest {
     }
 
     @Test
+    fun dependentModulesKeepTheirMutantsApart() {
+        val project = KgeneProject().dependentModuleProject()
+        build(project.rootDir, ":a:kgeneRun", ":b:kgeneRun", "-Pkgene=:a,:b")
+
+        val a = project.rootDir.resolve("a")
+        val b = project.rootDir.resolve("b")
+        assertTrue(a.kgeneManifestIds().isNotEmpty())
+        assertTrue(b.kgeneManifestIds().isNotEmpty())
+        assertEquals(emptySet(), a.kgeneManifestIds() intersect b.kgeneManifestIds())
+        val bReport = b.kgeneReport().readText()
+        assertContains(bReport, "\"counts\":{\"KILLED\":0,\"SURVIVED\":0,")
+        assertContains(bReport, "\"reaches\":0,")
+        assertFalse(Regex("\"reaches\":[1-9]").containsMatchIn(bReport))
+    }
+
+    @Test
     fun invalidTimeoutFloorNamesTheProperty() {
         val project = KgeneProject().gradleProject
         val result = buildAndFail(project.rootDir, "kgeneRun", "-Pkgene", "-Pkgene.timeoutFloor=soon")

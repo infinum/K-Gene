@@ -2,6 +2,7 @@ package com.infinum.kgene.gradle
 
 import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.Source
+import com.autonomousapps.kit.gradle.Dependency
 import com.autonomousapps.kit.gradle.Plugin
 import java.io.File
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.AbstractDevKitGradleProject
@@ -53,6 +54,15 @@ internal open class KgeneProject(
         paths.forEach { path -> subproject(path) { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) } }
     }
 
+    fun dependentModuleProject(): GradleProject = multiModuleProject {
+        root {}
+        subproject(":a") { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) }
+        subproject(":b") {
+            sources(doublerSources())
+            dependencies(Dependency.project("implementation", ":a"))
+        }
+    }
+
     companion object {
         private val JVM_JUNIT5 =
             """
@@ -69,6 +79,33 @@ internal open class KgeneProject(
             dependencies { testImplementation("junit:junit:4.13.2") }
 
             """.trimIndent()
+
+        fun doublerSources(): List<Source> =
+            listOf(
+                devKitSource(
+                    """
+                    class Doubler {
+                        fun double(value: Int): Int = value * 2
+
+                        fun isLarge(value: Int): Boolean = value > 100
+                    }
+                    """,
+                ),
+                devKitSource(
+                    """
+                    class CalculatorFromBTest {
+                        @Test
+                        fun addsThroughTheDependency() {
+                            assertEquals(5, Calculator().add(2, 3))
+                            assertEquals(true, Calculator().isPositive(3))
+                            assertEquals(false, Calculator().isPositive(-3))
+                        }
+                    }
+                    """,
+                    sourceSet = "test",
+                    imports = listOf("org.junit.jupiter.api.Test", "org.junit.jupiter.api.Assertions.assertEquals"),
+                ),
+            )
 
         fun calculatorSources(multiplatform: Boolean, testFramework: TestFramework, jvmTargets: List<String>): List<Source> {
             val (testImport, assertImport) =
@@ -116,6 +153,8 @@ internal fun File.calculatorClass(target: String? = null): File =
     resolve("build/classes/kotlin/${target?.let { "$it/" }.orEmpty()}main/test/Calculator.class")
 
 internal fun File.callsKgeneCheck(): Boolean = readBytes().toString(Charsets.ISO_8859_1).contains("kgeneCheck")
+
+internal fun File.kgeneManifestIds(): Set<Int> = kgeneManifestRows().map { it[0].toInt() }.toSet()
 
 internal fun File.kgeneManifestRows(): List<List<String>> =
     resolve("build/kgene/mutants.tsv").readLines().filterNot { it.startsWith("#") || it.isBlank() }.map { it.split('\t') }
