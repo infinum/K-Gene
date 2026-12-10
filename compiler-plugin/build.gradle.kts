@@ -4,9 +4,9 @@ plugins {
 }
 
 pluginDevKit {
-    componentRegistrar = "com.infinum.kgene.KgeneComponentRegistrar"
-    commandLineProcessor = "com.infinum.kgene.KgeneCommandLineProcessor"
-    generateTestsEnabled = false
+    componentRegistrar = "com.infinum.kgene.compiler.KgeneComponentRegistrar"
+    commandLineProcessor = "com.infinum.kgene.compiler.KgeneCommandLineProcessor"
+    generateTestsClass = "com.infinum.kgene.compiler.GenerateTestsKt"
 }
 
 mavenPublishing { coordinates(artifactId = "kgene-compiler-plugin") }

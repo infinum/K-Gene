@@ -6,6 +6,8 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.BetaAndRc
 import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitPropertiesDsl
 
 fun DevKitPropertiesDsl<*>.config() {
+    pluginId.set("kgene")
+    generatedClassesPackage.set("com.infinum.kgene")
     cliVersions(minimumKotlinVersion(), betaAndRc = BetaAndRc.NONE)
     companionLibrary(kgeneCoordinates("kgene-runtime"))
 }

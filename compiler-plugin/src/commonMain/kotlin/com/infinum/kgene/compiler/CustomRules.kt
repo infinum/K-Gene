@@ -1,8 +1,8 @@
-package io.kgene.plugin
+package com.infinum.kgene.compiler
 
 import java.io.File
 
-enum class CustomAction(val jsonName: String) {
+internal enum class CustomAction(val jsonName: String) {
     REMOVE_CALL("removeCall"),
     REPLACE_CALL("replaceCall"),
     WRAP_CALL("wrapCall"),
@@ -12,7 +12,7 @@ enum class CustomAction(val jsonName: String) {
     REPLACE_ENUM("replaceEnum"),
 }
 
-class CustomRule(
+internal class CustomRule(
     val name: String,
     val description: String,
     val action: CustomAction,
@@ -29,7 +29,7 @@ class CustomRule(
     var sites = 0
 }
 
-object CustomRules {
+internal object CustomRules {
     fun read(path: String): List<CustomRule> {
         val file = File(path)
         if (!file.isFile) error("kgene: rules file $path does not exist")
@@ -89,7 +89,7 @@ object CustomRules {
     )
 }
 
-object Json {
+internal object Json {
     fun parse(text: String): Any? = Parser(text).run {
         val value = readValue()
         skipSpace()

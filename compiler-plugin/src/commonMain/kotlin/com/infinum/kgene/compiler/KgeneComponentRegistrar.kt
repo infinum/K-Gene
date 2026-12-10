@@ -1,0 +1,22 @@
+package com.infinum.kgene.compiler
+
+import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
+import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
+import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitComponentRegistrar
+import org.jetbrains.kotlin.config.CompilerConfiguration
+
+class KgeneComponentRegistrar : DevKitComponentRegistrar {
+    override fun CompilerPluginRegistrar.ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
+        val manifest = configuration.get(KgeneKeys.MANIFEST) ?: return
+        val offset = configuration.get(KgeneKeys.ID_OFFSET)?.toInt() ?: 0
+        val config = KgeneConfig(
+            manifestPath = manifest,
+            idOffset = offset,
+            excludeCalls = Regex(configuration.get(KgeneKeys.EXCLUDE_CALLS) ?: DEFAULT_EXCLUDED_CALLS),
+            excludeFunctions = configuration.get(KgeneKeys.EXCLUDE_FUNCTIONS)?.let(::Regex),
+            module = configuration.get(KgeneKeys.MODULE) ?: "",
+            rules = configuration.get(KgeneKeys.RULES)?.let(CustomRules::read).orEmpty(),
+        )
+        IrGenerationExtension.registerExtension(KgeneIrExtension(config))
+    }
+}
