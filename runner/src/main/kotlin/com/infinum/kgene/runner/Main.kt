@@ -5,6 +5,10 @@ import org.junit.platform.engine.discovery.ClassNameFilter
 import org.junit.platform.engine.discovery.DiscoverySelectors
 import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder
 import org.junit.platform.launcher.core.LauncherFactory
+import org.junit.platform.commons.PreconditionViolationException
+import org.junit.platform.launcher.Launcher
+import org.junit.platform.launcher.LauncherDiscoveryRequest
+import org.junit.platform.launcher.TestPlan
 import kotlin.system.exitProcess
 
 internal const val NO_ENGINE_MESSAGE = "kgene: no JUnit Platform engine found on the test classpath"
@@ -15,20 +19,28 @@ fun main(args: Array<String>) {
     exitProcess(run(parseOptions(args)))
 }
 
+internal fun discoverOrNull(launcher: Launcher, request: LauncherDiscoveryRequest): TestPlan? =
+    try {
+        launcher.discover(request).takeUnless { it.roots.isEmpty() }
+    } catch (_: PreconditionViolationException) {
+        null
+    }
+
 internal fun run(options: Options): Int {
     val timings = Timings()
     val mutants = timings.measure("read manifest") { Manifest.read(options.manifest, options.projectDir, options.operators) }
     val launcher = LauncherFactory.create()
 
     val plan = timings.measure("discover tests") {
-        launcher.discover(
+        discoverOrNull(
+            launcher,
             LauncherDiscoveryRequestBuilder.request()
                 .selectors(DiscoverySelectors.selectClasspathRoots(options.testRoots.map { it.toPath() }.toSet()))
                 .filters(ClassNameFilter.includeClassNamePatterns(options.classPattern))
                 .build(),
         )
     }
-    if (plan.roots.isEmpty()) {
+    if (plan == null) {
         System.err.println(NO_ENGINE_MESSAGE)
         return EXIT_NO_ENGINE
     }

@@ -6,6 +6,12 @@ import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import org.junit.platform.engine.discovery.DiscoverySelectors
+import org.junit.platform.launcher.core.LauncherConfig
+import org.junit.platform.launcher.core.LauncherDiscoveryRequestBuilder
+import org.junit.platform.launcher.core.LauncherFactory
 
 class RunnerEndToEndTest {
     private val dir = createTempDirectory("kgene-e2e").toFile()
@@ -30,5 +36,22 @@ class RunnerEndToEndTest {
         assertContains(json, "\"coveringTests\":2")
         assertFalse(json.contains("\"killedBy\":[\"CalculatorTests.alwaysFails()\"]"))
         assertContains(json, "\"killedBy\":[\"CalculatorTests.killsTheMutant()\"]")
+    }
+
+    private fun request() =
+        LauncherDiscoveryRequestBuilder.request().selectors(DiscoverySelectors.selectClasspathRoots(setOf(dir.toPath()))).build()
+
+    @Test
+    fun engineLessDiscoveryIsReportedAsNoEngine() {
+        val launcher = LauncherFactory.create(LauncherConfig.builder().enableTestEngineAutoRegistration(false).build())
+
+        assertNull(discoverOrNull(launcher, request()))
+        assertEquals("kgene: no JUnit Platform engine found on the test classpath", NO_ENGINE_MESSAGE)
+        assertEquals(2, EXIT_NO_ENGINE)
+    }
+
+    @Test
+    fun jupiterOnTheClasspathCountsAsAnEngine() {
+        assertNotNull(discoverOrNull(LauncherFactory.create(), request()))
     }
 }

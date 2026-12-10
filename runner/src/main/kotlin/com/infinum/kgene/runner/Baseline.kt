@@ -36,7 +36,7 @@ internal class BaselineRecorder(private val plan: TestPlan) : TestExecutionListe
     }
 
     private fun describe(test: TestIdentifier): String {
-        val parent = test.parentId.flatMap { plan.getTestIdentifier(it).let { p -> java.util.Optional.of(p.displayName) } }.orElse("")
+        val parent = plan.getParent(test).map { it.displayName }.orElse("")
         return "$parent.${test.displayName}"
     }
 

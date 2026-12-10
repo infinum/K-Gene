@@ -40,6 +40,8 @@ class ReportJsonTest {
         assertContains(json, "\"sites\":5")
         assertContains(json, "\"note\":\"careful\"")
         assertEquals(true, File(dir, "kgene-report.html").readText().contains("\"score\":0.5"))
+        assertContains(File(dir, "kgene-report.md").readText(), "| Score on covered code | 66.7% (2 / 3) |")
+        assertContains(File(dir, "kgene-report.md").readText(), "**50.0%** (2 / 4)")
         assertEquals(true, File(dir, "kgene-report.md").isFile)
     }
 }
