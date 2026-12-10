@@ -3,3 +3,6 @@ build/
 .kotlin/
 reports/
 .DS_Store
+.idea/
+local.properties
+!build-logic/src/main/kotlin/com/infinum/kgene/build/

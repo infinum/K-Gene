@@ -1,5 +1,11 @@
-plugins { kotlin("jvm") version "2.2.0" apply false }
-subprojects {
-    apply(plugin = "org.jetbrains.kotlin.jvm")
-    extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> { jvmToolchain(17) }
+plugins {
+    alias(libs.plugins.kotlin.multiplatform) apply false
+    alias(libs.plugins.kotlin.jvm) apply false
+}
+
+tasks.named("publishToMavenLocal") {
+    dependsOn(
+        gradle.includedBuild("runtime").task(":publishToMavenLocal"),
+        gradle.includedBuild("gradle-plugin").task(":publishToMavenLocal"),
+    )
 }
