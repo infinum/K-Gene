@@ -4,6 +4,8 @@ kotlin = "2.5.0"
 kotlinMin = "2.2.0"
 publish = "0.37.0"
 devkit = "0.2.0"
+# https://github.com/GradleUp/tapmoc
+tapmoc = "0.5.0"
 # https://github.com/Kotlin/kotlinx.serialization (1.10+ need a Kotlin 2.3+ stdlib; the plugin runs inside Kotlin 2.2 compilers)
 serialization = "1.9.0"
 # https://github.com/junit-team/junit-framework (6.x needs Java 17)
@@ -15,6 +17,7 @@ kotlin-multiplatform-min = { id = "org.jetbrains.kotlin.multiplatform", version.
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 gradle-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "publish" }
+tapmoc = { id = "com.gradleup.tapmoc", version.ref = "tapmoc" }
 
 [libraries]
 devkit-settings = { module = "org.jetbrains.kotlin.compiler.plugin.devkit:settings", version.ref = "devkit" }

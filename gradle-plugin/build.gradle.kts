@@ -2,17 +2,35 @@ plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     id("devkit.gradle")
     alias(libs.plugins.gradle.maven.publish)
+    alias(libs.plugins.tapmoc)
 }
+
+kotlin { explicitApi() }
+
+tapmoc { gradle("9.2.0") }
 
 gradlePlugin {
     plugins {
         create("Kgene") {
             id = group.toString()
-            displayName = "Kgene"
-            description = "Kgene"
-            implementationClass = "com.infinum.kgene.KgeneSupportPlugin"
+            displayName = "K-Gene"
+            description = "Mutation testing for Kotlin through a compiler plugin"
+            implementationClass = "com.infinum.kgene.gradle.KgeneSupportPlugin"
         }
     }
 }
+
+buildConfig {
+    buildConfigField("MINIMUM_KOTLIN_VERSION", libs.versions.kotlinMin.get())
+    buildConfigField("RUNNER_COORDINATES", "$group:kgene-runner:$version")
+}
+
+dependencies {
+    testImplementation(kotlin("test"))
+    testImplementation(libs.junit.jupiter)
+    testRuntimeOnly(libs.junit.platform.launcher)
+}
+
+tasks.test { useJUnitPlatform() }
 
 mavenPublishing { coordinates(artifactId = "kgene-gradle-plugin") }

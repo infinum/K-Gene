@@ -1,0 +1,123 @@
+package com.infinum.kgene.gradle
+
+import com.autonomousapps.kit.GradleProject
+import com.autonomousapps.kit.Source
+import com.autonomousapps.kit.gradle.Plugin
+import com.autonomousapps.kit.gradle.Repositories
+import com.autonomousapps.kit.gradle.Repository
+import java.io.File
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.AbstractDevKitGradleProject
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.pluginUnderTestVersion
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.source as devKitSource
+
+internal enum class TestFramework { JUNIT5, JUNIT4 }
+
+internal open class KgeneProject(
+    kotlinVersion: String? = null,
+    multiplatform: Boolean = false,
+    private val testFramework: TestFramework = TestFramework.JUNIT5,
+    private val readOnlyConfigurationCache: Boolean = true,
+) : AbstractDevKitGradleProject(kotlinVersion, multiplatform) {
+    override val pluginUnderTest: Plugin
+        get() = Plugin("com.infinum.kgene", pluginUnderTestVersion)
+
+    override fun repositories(defaults: List<Repository>): Repositories =
+        super.repositories(defaults + Repository.MAVEN_LOCAL)
+
+    override val extraGradleProperties: List<String>
+        get() = super.extraGradleProperties.filter { readOnlyConfigurationCache || "configuration-cache.read-only" !in it }
+
+    override fun multiplatformTargetsBlock(): String = MULTIPLATFORM_JUNIT5
+
+    override fun StringBuilder.onBuildScript() {
+        append(
+            when {
+                multiplatform -> ""
+                testFramework == TestFramework.JUNIT4 -> JVM_JUNIT4
+                else -> JVM_JUNIT5
+            },
+        )
+    }
+
+    override fun sources(): List<Source> = calculatorSources(multiplatform, testFramework)
+
+    fun moduleProject(vararg paths: String): GradleProject = multiModuleProject {
+        root {}
+        paths.forEach { path -> subproject(path) { sources(calculatorSources(multiplatform, testFramework)) } }
+    }
+
+    companion object {
+        private val JVM_JUNIT5 =
+            """
+            dependencies {
+              testImplementation("org.junit.jupiter:junit-jupiter:5.10.1")
+              testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.1")
+            }
+            tasks.test { useJUnitPlatform() }
+
+            """.trimIndent()
+
+        private val JVM_JUNIT4 =
+            """
+            dependencies { testImplementation("junit:junit:4.13.2") }
+
+            """.trimIndent()
+
+        private val MULTIPLATFORM_JUNIT5 =
+            """
+            kotlin {
+              jvm()
+              sourceSets.jvmTest.dependencies { implementation("org.junit.jupiter:junit-jupiter:5.10.1") }
+            }
+            tasks.withType<Test>().configureEach { useJUnitPlatform() }
+
+            """.trimIndent()
+
+        fun calculatorSources(multiplatform: Boolean, testFramework: TestFramework): List<Source> {
+            val (testImport, assertImport) =
+                when (testFramework) {
+                    TestFramework.JUNIT5 -> "org.junit.jupiter.api.Test" to "org.junit.jupiter.api.Assertions.assertEquals"
+                    TestFramework.JUNIT4 -> "org.junit.Test" to "org.junit.Assert.assertEquals"
+                }
+            return listOf(
+                devKitSource(
+                    """
+                    class Calculator {
+                        fun add(a: Int, b: Int): Int = a + b
+
+                        fun isPositive(value: Int): Boolean = value > 0
+                    }
+                    """,
+                    sourceSet = if (multiplatform) "commonMain" else "main",
+                ),
+                devKitSource(
+                    """
+                    class CalculatorTest {
+                        @Test
+                        fun adds() {
+                            assertEquals(5, Calculator().add(2, 3))
+                        }
+
+                        @Test
+                        fun knowsPositiveNumbers() {
+                            assertEquals(true, Calculator().isPositive(3))
+                            assertEquals(false, Calculator().isPositive(-3))
+                        }
+                    }
+                    """,
+                    sourceSet = if (multiplatform) "jvmTest" else "test",
+                    imports = listOf(testImport, assertImport),
+                ),
+            )
+        }
+    }
+}
+
+internal fun File.calculatorClass(target: String? = null): File =
+    resolve("build/classes/kotlin/${target?.let { "$it/" }.orEmpty()}main/test/Calculator.class")
+
+internal fun File.callsKgeneCheck(): Boolean = readBytes().toString(Charsets.ISO_8859_1).contains("kgeneCheck")
+
+internal fun File.kgeneReport(): File = resolve("build/kgene/report/kgene-report.json")
+
+internal val MUTANTS_PRESENT = Regex("\"mutants\":\\[\\{")
