@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/k-gene-icon.svg" width="120" alt="K-Gene icon"></p>
+
 # K-Gene
 
 K-Gene is mutation testing for Kotlin. A compiler plugin inserts small, switchable changes ("mutants") into your code at compile time, and a runner executes your tests against each one. A mutant that no test notices is a **survivor**, and each survivor points at a behaviour your tests don't pin down.
