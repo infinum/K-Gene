@@ -30,6 +30,91 @@ class KgenePluginTest {
 
         assertTrue(project.rootDir.calculatorClass().callsKgeneCheck())
         assertContains(project.rootDir.kgeneReport().readText(), MUTANTS_PRESENT)
+        assertContains(project.rootDir.combinedReport().readText(), "\"modules\":[{\"path\":\":\",\"target\":null,\"status\":\"COMPLETED\"")
+    }
+
+    @Test
+    fun combinedReportSumsEveryModule() {
+        val project = KgeneProject().dependentModuleProject()
+        val result = build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b")
+
+        val a = project.rootDir.resolve("a").reportedCounts()
+        val b = project.rootDir.resolve("b").reportedCounts()
+        val combined = project.rootDir.combinedReport().readText()
+        assertEquals(listOf(":a", ":b"), Regex("\"path\":\"([^\"]+)\"").findAll(combined).map { it.groupValues[1] }.toList())
+        val totals = Regex("^\\{\"score\":[^,]+,\"coveredScore\":[^,]+,\"counts\":\\{\"mutants\":(\\d+),\"KILLED\":(\\d+),\"SURVIVED\":(\\d+)," +
+            "\"TIMED_OUT\":(\\d+),\"NO_COVERAGE\":(\\d+),").find(combined)!!.groupValues.drop(1).map(String::toInt)
+        val sum = { status: String -> a.getValue(status) + b.getValue(status) }
+        assertEquals(listOf(a.values.sum() + b.values.sum(), sum("KILLED"), sum("SURVIVED"), sum("TIMED_OUT"), sum("NO_COVERAGE")), totals)
+        assertTrue(totals[0] > 0)
+        val html = project.rootDir.combinedReport("html").readText()
+        assertContains(html, "<a href=\"../../../a/build/kgene/report/kgene-report.html\">:a</a>")
+        assertContains(html, "<a href=\"../../../b/build/kgene/report/kgene-report.html\">:b</a>")
+        assertContains(project.rootDir.combinedReport("md").readText(), "| [:b](../../../b/build/kgene/report/kgene-report.html) |")
+        result.assertOutputContains("kgene: combined score")
+    }
+
+    @Test
+    fun combinedReportLeavesOutModulesOfEarlierRuns() {
+        val project = KgeneProject().dependentModuleProject()
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b")
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a")
+
+        assertTrue(project.rootDir.resolve("b").kgeneReport().isFile)
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "\"path\":\":a\"")
+        assertFalse("\":b\"" in combined)
+    }
+
+    @Test
+    fun combinedReportListsFailedAndSkippedModules() {
+        val project = KgeneProject().failingModuleProject()
+        buildAndFail(project.rootDir, "kgeneRun", "-Pkgene=:a,:b,:c", "--continue")
+
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "{\"path\":\":a\",\"target\":null,\"status\":\"COMPLETED\"")
+        assertContains(
+            combined,
+            "{\"path\":\":b\",\"target\":null,\"status\":\"FAILED\",\"reportPath\":null,\"message\":\"kgene: no JUnit Platform engine found on the test classpath\"}",
+        )
+        assertContains(combined, "{\"path\":\":c\",\"target\":null,\"status\":\"SKIPPED\",\"reportPath\":null,\"message\":\"does not apply K-Gene\"}")
+    }
+
+    @Test
+    fun combinedReportDropsReportsOfModulesThatFailThisTime() {
+        val project = KgeneProject().dependentModuleProject()
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b")
+        assertTrue(project.rootDir.resolve("b").kgeneReport().isFile)
+        project.rootDir.resolve("b/src/main/kotlin/test/Doubler.kt").writeText("package test\n\nclass Doubler {\n")
+        buildAndFail(project.rootDir, "kgeneRun", "-Pkgene=:a,:b", "--continue")
+
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "{\"path\":\":a\",\"target\":null,\"status\":\"COMPLETED\"")
+        assertContains(combined, "{\"path\":\":b\",\"target\":null,\"status\":\"FAILED\",\"reportPath\":null,")
+    }
+
+    @Test
+    fun combinedReportSkipsModulesWithoutJvmTarget() {
+        val project = KgeneProject().nonJvmModuleProject()
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a,:web")
+
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "{\"path\":\":a\",\"target\":null,\"status\":\"COMPLETED\"")
+        assertContains(combined, "{\"path\":\":web\",\"target\":null,\"status\":\"SKIPPED\",\"reportPath\":null,\"message\":\"no JVM target\"}")
+    }
+
+    @Test
+    fun combinedReportWithConfigurationCache() {
+        val project = KgeneProject(readOnlyConfigurationCache = false).dependentModuleProject()
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b", "--configuration-cache")
+        project.rootDir.resolve("build/kgene/combined").deleteRecursively()
+        project.rootDir.resolve("b/build/kgene/report").deleteRecursively()
+        val second = build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b", "--configuration-cache")
+
+        second.assertOutputContains("Reusing configuration cache")
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "\"path\":\":a\"")
+        assertContains(combined, "\"path\":\":b\",\"target\":null,\"status\":\"COMPLETED\"")
     }
 
     @Test

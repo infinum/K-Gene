@@ -1,5 +1,7 @@
 package com.infinum.kgene.gradle
 
+import java.io.ByteArrayOutputStream
+import java.io.OutputStream
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
@@ -57,8 +59,19 @@ public abstract class KgeneRunTask : JavaExec() {
     @TaskAction
     override fun exec() {
         args = runnerArguments()
+        val errorFile = reportDir.file(ERROR_FILE).get().asFile.apply { delete() }
+        val stderr = StderrTail(errorOutput as? OutputStream ?: System.err)
+        errorOutput = stderr
         logger.lifecycle("kgene: junit-platform ${junitPlatformVersion.get()}")
-        super.exec()
+        try {
+            super.exec()
+        } catch (failure: RuntimeException) {
+            errorSummary(stderr.text(), failure.message)?.let { summary ->
+                errorFile.parentFile.mkdirs()
+                errorFile.writeText(summary)
+            }
+            throw failure
+        }
     }
 
     private fun runnerArguments(): List<String> = buildList {
@@ -77,5 +90,34 @@ public abstract class KgeneRunTask : JavaExec() {
         add(timeoutFloor.get().toString())
         operators.orNull?.let { addAll(listOf("--operators", it)) }
         if (fullMatrix.get()) add("--full-matrix")
+    }
+}
+
+private const val STDERR_TAIL_BYTES = 64 * 1024
+
+private class StderrTail(private val delegate: OutputStream) : OutputStream() {
+    private val tail = ByteArrayOutputStream()
+
+    override fun write(b: Int) {
+        delegate.write(b)
+        tail.write(b)
+        trim()
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        delegate.write(b, off, len)
+        tail.write(b, off, len)
+        trim()
+    }
+
+    override fun flush() = delegate.flush()
+
+    fun text(): String = tail.toString(Charsets.UTF_8)
+
+    private fun trim() {
+        if (tail.size() <= STDERR_TAIL_BYTES * 2) return
+        val kept = tail.toByteArray().let { it.copyOfRange(it.size - STDERR_TAIL_BYTES, it.size) }
+        tail.reset()
+        tail.write(kept)
     }
 }
