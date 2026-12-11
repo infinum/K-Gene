@@ -60,6 +60,7 @@ internal class Replacement(
     val operator: String,
     val description: String,
     val note: String = "",
+    val target: IrSimpleFunctionSymbol? = null,
     val build: IrBuilderWithScope.(List<IrExpression?>) -> IrExpression,
 )
 
@@ -153,14 +154,14 @@ internal fun MutatingTransformer.builtInCallReplacements(expression: IrCall, isU
     }
     if (callee.isOperator && name in ARITHMETIC_SWAPS) {
         counterparts(callee, listOf(ARITHMETIC_SWAPS.getValue(name)), sameContainerOnly = true).forEach { counterpart ->
-            replacements += Replacement("MATH", "$name to ${counterpart.owner.name}") { args ->
+            replacements += Replacement("MATH", "$name to ${counterpart.owner.name}", target = counterpart) { args ->
                 callWith(counterpart, expression.type, args, typeArgumentsFrom(expression, counterpart))
             }
         }
     }
     FUNCTION_SWAPS[name]?.takeUnless { isFlowTerminal(callee) }?.let { swaps ->
         counterparts(callee, swaps, sameContainerOnly = false).forEach { counterpart ->
-            replacements += Replacement("SWAP_FUNCTION", "$name to ${counterpart.owner.name}") { args ->
+            replacements += Replacement("SWAP_FUNCTION", "$name to ${counterpart.owner.name}", target = counterpart) { args ->
                 callWith(counterpart, expression.type, args, typeArgumentsFrom(expression, counterpart))
             }
         }

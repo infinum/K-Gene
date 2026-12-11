@@ -44,7 +44,7 @@ internal fun MutatingTransformer.customCallReplacements(call: IrCall): List<Repl
             rule.sites++
             if (rule.action == CustomAction.REPLACE_CALL) {
                 val replacement = resolveFunction(rule, call.arguments.size)
-                Replacement("CUSTOM", rule.name, rule.description) { args -> callWith(replacement, call.type, args) }
+                Replacement("CUSTOM", rule.name, rule.description, target = replacement) { args -> callWith(replacement, call.type, args) }
             } else {
                 val wrapper = resolveFunction(rule, 1)
                 Replacement("CUSTOM", rule.name, rule.description) { args ->
