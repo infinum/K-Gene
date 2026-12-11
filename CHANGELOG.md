@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Callable references passed to a mutated inline call (`filter(Order::paid)`, `filter(ids::contains)`) are copied with a parent, and their bound receivers are evaluated once, in argument order.
+- A mutated inline call whose lambda copies would exceed 4,000 IR nodes is left unmutated instead of producing a method that is too large. The same applies to a custom `replaceCall` whose replacement can't inline a lambda that calls a suspend function or returns non-locally. Both are listed in the manifest on `#skipped=` lines, which the runner ignores.
+
+- Mutating `x += n`, `x -= n`, `++x` or `--x` on an `Int` local variable no longer crashes the JVM backend (`ClassCastException` in `rewritePrefixIncrDecr`), and mutants of `++x` / `--x` are no longer silently dropped by the backend's increment optimisation.
+- Mutating a call to an inline function (`filter`, `first`, `any`, ...) no longer turns its lambda into a regular lambda. A lambda that called a suspend function crashed the JVM backend (`AssertionError` in `retargetToSuspendView`), and one with a non-local `return` could not compile. Each branch of the mutant switch now gets its own copy of the lambda, so it stays inlined. The copies are independent declarations, so crossinline `suspend` lambdas (as taken by `Flow.filter`) no longer share one suspend view (`AssertionError` in `RecordEnclosingMethodsLowering`).
+
 ## 0.1.0
 
 First release.

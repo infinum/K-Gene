@@ -101,6 +101,11 @@ A `-P` flag always wins over the `kgene { }` value.
 | `SWAP_ARGUMENTS` | Two neighbouring arguments of the same type swapped. |
 | `CUSTOM` | Your own [custom mutants](docs/custom-mutants.md). |
 
+## Limitations
+
+- When K-Gene mutates a call to an inline function, such as `filter { }` or `any { }`, every branch of the mutant switch gets its own copy of the lambda so that it stays inlined. Lambdas nested in other mutated calls are copied again for each outer branch. If the copies of one call would exceed 4,000 IR nodes, K-Gene leaves that call unmutated. The mutants inside its lambdas are kept. The manifest lists each skipped call on a `#skipped=` line with the file, line, function and reason.
+- A custom `replaceCall` rule that swaps an inline function for a function that doesn't inline the lambda is skipped at call sites where the lambda calls a suspend function or makes a non-local `return`, because such a lambda can only compile when it is inlined. These sites are also listed on `#skipped=` lines.
+
 ## Reading the score
 
 The JSON report's `score` is the fraction of mutants the tests detected, from `0` to `1`: `detected / total`. A mutant counts as detected when a test fails or times out. Mutants that no test reaches are reported as `NO_COVERAGE` and count against the score. The console summary and the HTML report also show a covered-only score, which leaves the uncovered mutants out.

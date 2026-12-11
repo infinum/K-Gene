@@ -33,7 +33,7 @@ internal class Manifest(val mutants: List<MutantInfo>, val pluginMillis: Long, v
                     rules += RuleInfo(r[0], r.getOrElse(1) { "" }, r.getOrElse(2) { "" }, r.getOrElse(3) { "0" }.toInt())
                     return@mapNotNull null
                 }
-                if (line.isBlank()) return@mapNotNull null
+                if (line.isBlank() || line.startsWith("#")) return@mapNotNull null
                 val f = line.split('\t')
                 if (operators != null && !operators.matches(f[4])) return@mapNotNull null
                 val path = runCatching { root.relativize(Paths.get(f[1]).toAbsolutePath()).toString() }.getOrDefault(f[1])
