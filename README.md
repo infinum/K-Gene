@@ -39,6 +39,17 @@ K-Gene does nothing unless the build runs with `-Pkgene`, so normal builds and r
 
 The report lands in `<module>/build/kgene/report/` as `kgene-report.html`, `kgene-report.md` and `kgene-report.json`. For multiplatform modules with more than one JVM target, each target gets its own folder under `build/kgene/<target>/` and its own `kgeneRun<Target>` task.
 
+## Combined report
+
+Whenever a build runs `kgeneRun` with `-Pkgene`, the root project's `kgeneReport` task runs at the end and writes one report for every module mutated in that build to `build/kgene/combined/` in the root project, as `kgene-report.html`, `kgene-report.md` and `kgene-report.json`. It has its own folder so it never overwrites the report of a root project that is mutated itself.
+
+- The totals add up every module: the score (detected / all mutants), the covered-only score, killed, survived, timed out, no coverage, mutants killed by a JVM error, tests and runtime.
+- The table has one row per module, sorted by path, with its score, covered-only score, mutants, survivors, no-coverage mutants and runtime. Each row links to that module's own HTML report. A multiplatform module with more than one JVM target gets one row per target.
+- With `--continue`, a module whose run fails is listed as failed with the runner's error, and the other modules still make it into the report. A selected module without a JVM target, or one that does not apply K-Gene, is listed as skipped.
+- The JSON has the totals and a `modules` array. Each entry has `path`, `target`, `status` (`COMPLETED`, `FAILED` or `SKIPPED`), and for completed modules `reportPath` (the module's JSON report, relative to the root project), `score`, `coveredScore`, `counts`, `tests` and `runtimeMillis`.
+
+Only reports written by the current build are read. Reports left over from earlier runs, for example of a module that is not selected this time, are never included.
+
 ## Configuration
 
 Everything is optional.
