@@ -5,7 +5,7 @@
 ### Fixed
 
 - Mutating `x += n`, `x -= n`, `++x` or `--x` on an `Int` local variable no longer crashes the JVM backend (`ClassCastException` in `rewritePrefixIncrDecr`), and mutants of `++x` / `--x` are no longer silently dropped by the backend's increment optimisation.
-- Mutating a call to an inline function (`filter`, `first`, `any`, ...) no longer turns its lambda into a regular lambda. A lambda that called a suspend function crashed the JVM backend (`AssertionError` in `retargetToSuspendView`), and one with a non-local `return` could not compile. Each branch of the mutant switch now gets its own copy of the lambda, so it stays inlined.
+- Mutating a call to an inline function (`filter`, `first`, `any`, ...) no longer turns its lambda into a regular lambda. A lambda that called a suspend function crashed the JVM backend (`AssertionError` in `retargetToSuspendView`), and one with a non-local `return` could not compile. Each branch of the mutant switch now gets its own copy of the lambda, so it stays inlined. The copies are independent declarations, so crossinline `suspend` lambdas (as taken by `Flow.filter`) no longer share one suspend view (`AssertionError` in `RecordEnclosingMethodsLowering`).
 
 ## 0.1.0
 

@@ -45,6 +45,9 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
+import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
+import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
+import org.jetbrains.kotlin.ir.visitors.acceptVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
@@ -279,7 +282,14 @@ internal class MutatingTransformer(
             is IrRichFunctionReference -> invokeFunction.parent
             else -> null
         }
-        return deepCopyWithSymbols(parent)
+        return deepCopyWithSymbols(parent).apply { acceptVoid(OwnAttributes) }
+    }
+
+    private object OwnAttributes : IrVisitorVoid() {
+        override fun visitElement(element: IrElement) {
+            element.attributeOwnerId = element
+            element.acceptChildrenVoid(this)
+        }
     }
 
     private fun switchValue(original: IrExpression, resultType: IrType, options: List<ValueOption>): IrExpression {
