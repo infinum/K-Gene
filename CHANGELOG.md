@@ -14,6 +14,7 @@ Verified on a production Kotlin Multiplatform codebase (~3,500 mutants, score wi
 - Custom mutants from `kgene-mutants.json` and replacement functions in `src/kgene/kotlin`.
 - A mutant that crashes the test JVM (`OutOfMemoryError`, `StackOverflowError`) counts as killed instead of ending the run, and the JSON report names the error in `killedByError`.
 - Every mutated module gets its own range of mutant ids, so modules that depend on each other can be mutated in one run.
+- Coverage is recorded when the test source set depends on a main source set (for example `jvmTest.dependsOn(jvmMain)`), which compiles a second, unmutated copy of the main classes into the test output. The mutated main classes now come first on the runner's classpath.
 - Published artifacts: `kgene-compiler-plugin`, `kgene-runtime`, `kgene-gradle-plugin` and `kgene-runner`.
 
 ### Notes

@@ -3,10 +3,12 @@ package com.infinum.kgene.gradle
 import com.infinum.kgene.BuildConfig
 import com.infinum.kgene.PluginInfo
 import java.io.File
+import java.util.concurrent.Callable
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskProvider
@@ -128,7 +130,7 @@ private fun Project.configureMutatedTarget(target: KotlinTarget, settings: Kgene
         task.description = "Runs K-Gene mutation testing against the tests of the ${target.name.ifEmpty { "jvm" }} target."
         task.mainClass.set(RUNNER_MAIN_CLASS)
         task.maxHeapSize = RUNNER_MAX_HEAP
-        task.classpath = files(runner, test.output.allOutputs, test.runtimeDependencyFiles, launcher)
+        task.classpath = files(runner, mutatedClassesShadowedByTests(main, test), test.output.allOutputs, test.runtimeDependencyFiles, launcher)
         task.manifest.set(settings.manifest(target))
         task.reportDir.set(settings.reportDir(target))
         task.rootDirectory.set(isolated.rootProject.projectDirectory)
@@ -141,6 +143,14 @@ private fun Project.configureMutatedTarget(target: KotlinTarget, settings: Kgene
         task.junitPlatformVersion.set(junitPlatformVersion)
     }
 }
+
+private fun Project.mutatedClassesShadowedByTests(main: KotlinCompilation<*>, test: KotlinCompilation<*>): FileCollection =
+    files(
+        Callable {
+            val testRecompilesMainSources = main.allKotlinSourceSets.any { it in test.allKotlinSourceSets }
+            if (testRecompilesMainSources) main.output.allOutputs else emptyList<File>()
+        },
+    )
 
 private fun ResolvedComponentResult.junitPlatformEngineVersion(): String? {
     val visited = mutableSetOf<ResolvedComponentResult>()

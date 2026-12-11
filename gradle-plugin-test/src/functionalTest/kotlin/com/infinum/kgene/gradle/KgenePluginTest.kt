@@ -85,6 +85,16 @@ class KgenePluginTest {
     }
 
     @Test
+    fun testSourceSetThatRecompilesMainSourcesStillRecordsCoverage() {
+        val project = KgeneProject(multiplatform = true, extraBuildScript = TEST_DEPENDS_ON_MAIN).gradleProject
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        val report = project.rootDir.kgeneReport().readText()
+        assertTrue(Regex("\"reaches\":[1-9]").containsMatchIn(report), report)
+        assertFalse("\"KILLED\":0," in report, report)
+    }
+
+    @Test
     fun kotlin21Fails() {
         val project = KgeneProject(kotlinVersion = "2.1.21").gradleProject
         val result = buildAndFail(project.rootDir, "build", "-Pkgene")
@@ -149,6 +159,12 @@ class KgenePluginTest {
 }
 
 private fun scaler(factor: Int): Source = devKitSource("class Scaler {\n    fun scale(value: Int): Int = value * $factor\n}")
+
+private val TEST_DEPENDS_ON_MAIN =
+    """
+    kotlin { sourceSets.matching { it.name == "jvmTest" }.configureEach { dependsOn(sourceSets.getByName("jvmMain")) } }
+
+    """.trimIndent()
 
 private val PLUS_ONE_RULE =
     """
