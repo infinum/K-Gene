@@ -18,3 +18,7 @@ detekt {
 dependencies {
     detektPlugins(project.extensions.getByType(VersionCatalogsExtension).named("libs").findLibrary("detekt-formatting").get())
 }
+
+tasks.matching { it.class.name.startsWith("io.gitlab.arturbosch.detekt.Detekt") }.configureEach {
+    it.jvmTarget = "17"
+}
