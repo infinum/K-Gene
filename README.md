@@ -52,6 +52,7 @@ kgene {
     excludeFunctions = listOf("com\\.example\\..*\\.toString")
     rules = layout.projectDirectory.file("kgene-mutants.json")
     customSources = layout.projectDirectory.dir("src/kgene/kotlin")
+    mutateGenerated = false
 }
 ```
 
@@ -64,6 +65,7 @@ kgene {
 | `excludeFunctions` | `-Pkgene.excludeFunctions=<regex>` | none | Regular expressions for fully qualified functions that are never mutated. |
 | `rules` | `-Pkgene.rules=<path>` | `kgene-mutants.json` | JSON file of [custom mutants](docs/custom-mutants.md). |
 | `customSources` | `-Pkgene.customSources=<dir>` | `src/kgene/kotlin` | Replacement functions used by custom mutants. |
+| `mutateGenerated` | `-Pkgene.mutateGenerated[=true]` | `false` | Also mutates generated sources. By default, files under the module's build directory, such as KSP output in `build/generated/ksp`, are not mutated. |
 | | `-Pkgene.classes=<regex>` | all | Runs only the test classes whose fully qualified name matches the regular expression. |
 
 A `-P` flag always wins over the `kgene { }` value.

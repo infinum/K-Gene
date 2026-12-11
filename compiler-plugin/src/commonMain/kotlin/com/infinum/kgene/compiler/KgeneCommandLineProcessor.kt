@@ -13,6 +13,7 @@ internal object KgeneKeys {
     val ID_OFFSET = CompilerConfigurationKey<String>("kgene mutant id offset")
     val EXCLUDE_CALLS = CompilerConfigurationKey<String>("kgene calls never removed")
     val EXCLUDE_FUNCTIONS = CompilerConfigurationKey<String>("kgene functions never mutated")
+    val EXCLUDE_FILES = CompilerConfigurationKey<String>("kgene source files never mutated")
     val MODULE = CompilerConfigurationKey<String>("kgene module path")
     val RULES = CompilerConfigurationKey<String>("kgene custom mutant rules file")
 }
@@ -23,6 +24,7 @@ class KgeneCommandLineProcessor : DevKitCLP {
         CliOption("idOffset", "<int>", "First mutant id, to keep ids unique across modules", required = false),
         CliOption("excludeCalls", "<regex>", "Fully qualified callees whose calls are never removed", required = false),
         CliOption("excludeFunctions", "<regex>", "Fully qualified functions that are never mutated", required = false),
+        CliOption("excludeFiles", "<regex>", "Source file paths, with / separators, that are never mutated", required = false),
         CliOption("module", "<path>", "Gradle path of the module, for custom mutant targets", required = false),
         CliOption("rules", "<path>", "JSON file with custom mutants", required = false),
     )
@@ -33,6 +35,7 @@ class KgeneCommandLineProcessor : DevKitCLP {
             "idOffset" -> configuration.put(KgeneKeys.ID_OFFSET, value)
             "excludeCalls" -> configuration.put(KgeneKeys.EXCLUDE_CALLS, value)
             "excludeFunctions" -> configuration.put(KgeneKeys.EXCLUDE_FUNCTIONS, value)
+            "excludeFiles" -> configuration.put(KgeneKeys.EXCLUDE_FILES, value)
             "module" -> configuration.put(KgeneKeys.MODULE, value)
             "rules" -> configuration.put(KgeneKeys.RULES, value)
         }

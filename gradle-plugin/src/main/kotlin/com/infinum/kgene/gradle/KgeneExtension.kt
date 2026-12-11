@@ -13,4 +13,5 @@ public abstract class KgeneExtension {
     public abstract val excludeFunctions: ListProperty<String>
     public abstract val rules: RegularFileProperty
     public abstract val customSources: DirectoryProperty
+    public abstract val mutateGenerated: Property<Boolean>
 }

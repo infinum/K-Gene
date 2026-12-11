@@ -4,6 +4,7 @@ public abstract class com/infinum/kgene/gradle/KgeneExtension {
 	public abstract fun getExcludeCalls ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getExcludeFunctions ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getFullMatrix ()Lorg/gradle/api/provider/Property;
+	public abstract fun getMutateGenerated ()Lorg/gradle/api/provider/Property;
 	public abstract fun getOperators ()Lorg/gradle/api/provider/Property;
 	public abstract fun getRules ()Lorg/gradle/api/file/RegularFileProperty;
 	public abstract fun getTimeoutFloor ()Lorg/gradle/api/provider/Property;

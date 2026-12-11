@@ -95,6 +95,18 @@ class KgenePluginTest {
     }
 
     @Test
+    fun generatedSourcesAreNotMutatedUnlessAskedFor() {
+        val project = KgeneProject(extraBuildScript = GENERATED_SOURCE_DIR).gradleProject
+        project.rootDir.resolve("build/generated/order/test/OrderMapper.kt").apply { parentFile.mkdirs() }.writeText(ORDER_MAPPER)
+
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+        assertEquals(setOf("Calculator.kt"), project.rootDir.kgeneManifestRows().map { File(it[1]).name }.toSet())
+
+        build(project.rootDir, "kgeneRun", "-Pkgene", "-Pkgene.mutateGenerated")
+        assertEquals(setOf("Calculator.kt", "OrderMapper.kt"), project.rootDir.kgeneManifestRows().map { File(it[1]).name }.toSet())
+    }
+
+    @Test
     fun kotlin21Fails() {
         val project = KgeneProject(kotlinVersion = "2.1.21").gradleProject
         val result = buildAndFail(project.rootDir, "build", "-Pkgene")
@@ -164,6 +176,19 @@ private val TEST_DEPENDS_ON_MAIN =
     """
     kotlin { sourceSets.matching { it.name == "jvmTest" }.configureEach { dependsOn(sourceSets.getByName("jvmMain")) } }
 
+    """.trimIndent()
+
+private val GENERATED_SOURCE_DIR =
+    """
+    kotlin { sourceSets.named("main") { kotlin.srcDir("build/generated/order") } }
+
+    """.trimIndent()
+
+private val ORDER_MAPPER =
+    """
+    package test
+
+    fun mappedTotal(amount: Int): Int = amount * 2
     """.trimIndent()
 
 private val PLUS_ONE_RULE =

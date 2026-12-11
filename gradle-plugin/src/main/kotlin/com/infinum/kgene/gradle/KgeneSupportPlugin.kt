@@ -28,6 +28,7 @@ public class KgeneSupportPlugin : DevKitSupportPlugin(PluginInfo.PLUGIN_INFO) {
     override fun apply(target: Project): Unit = with(target) {
         val extension = extensions.create(EXTENSION_NAME, KgeneExtension::class.java).apply {
             fullMatrix.convention(false)
+            mutateGenerated.convention(false)
             timeoutFloor.convention(DEFAULT_TIMEOUT_FLOOR_MILLIS)
             rules.convention(layout.projectDirectory.file("kgene-mutants.json"))
             customSources.convention(layout.projectDirectory.dir("src/kgene/kotlin"))

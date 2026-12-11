@@ -50,6 +50,7 @@ internal class KgeneConfig(
     val idOffset: Int,
     val excludeCalls: Regex,
     val excludeFunctions: Regex?,
+    val excludeFiles: Regex? = null,
     val module: String = "",
     val rules: List<CustomRule> = emptyList(),
 )
@@ -99,10 +100,14 @@ internal class MutatingTransformer(
     private val inMutableCode get() = functions.isNotEmpty()
 
     override fun visitFileNew(declaration: IrFile): IrFile {
+        if (isExcludedFile(declaration)) return declaration
         file = declaration
         fileText = runCatching { File(declaration.fileEntry.name).readText() }.getOrNull()
         return super.visitFileNew(declaration)
     }
+
+    private fun isExcludedFile(file: IrFile): Boolean =
+        config.excludeFiles?.matches(file.fileEntry.name.replace('\\', '/')) == true
 
     override fun visitClassNew(declaration: IrClass): IrStatement {
         val saved = functions.toList()
