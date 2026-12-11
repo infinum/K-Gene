@@ -16,6 +16,7 @@ class KgeneComponentRegistrar : DevKitComponentRegistrar {
             excludeCalls = Regex(configuration.get(KgeneKeys.EXCLUDE_CALLS) ?: DEFAULT_EXCLUDED_CALLS),
             excludeFunctions = configuration.get(KgeneKeys.EXCLUDE_FUNCTIONS)?.let(::Regex),
             excludeFiles = configuration.get(KgeneKeys.EXCLUDE_FILES)?.let(::Regex),
+            excludeAnnotations = Regex(configuration.get(KgeneKeys.EXCLUDE_ANNOTATIONS) ?: DEFAULT_EXCLUDED_ANNOTATIONS),
             module = configuration.get(KgeneKeys.MODULE) ?: "",
             rules = configuration.get(KgeneKeys.RULES)?.let { CustomRules.read(File(it)) }.orEmpty(),
         )

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- Android library and application modules. K-Gene mutates one build variant, `debug` by default, and runs that variant's local unit tests. Set the variant with `kgene { androidVariant = "devDebug" }` or `-Pkgene.androidVariant`. Custom mutant sources in `src/kgene/kotlin` are added to that variant.
+- `excludeAnnotations` (`-Pkgene.excludeAnnotations`) skips functions and lambdas that carry a matching annotation. Compose's `@Composable` is skipped by default, because composables need UI tests to be checked at all.
+
 ### Fixed
 
 - Callable references passed to a mutated inline call (`filter(Order::paid)`, `filter(ids::contains)`) are copied with a parent, and their bound receivers are evaluated once, in argument order.

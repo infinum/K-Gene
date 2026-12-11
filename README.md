@@ -19,7 +19,7 @@ pluginManagement {
 }
 ```
 
-Then apply the Gradle plugin to a Kotlin JVM or multiplatform module:
+Then apply the Gradle plugin to a Kotlin JVM, multiplatform or Android module:
 
 ```kotlin
 plugins {
@@ -38,6 +38,8 @@ K-Gene does nothing unless the build runs with `-Pkgene`, so normal builds and r
 
 - `-Pkgene` selects every module that applies the plugin.
 - `-Pkgene=:domain,:data` selects only those modules.
+
+In an Android library or application module, K-Gene mutates one build variant and runs that variant's local unit tests (`src/test`), the ones `testDebugUnitTest` runs. Instrumented tests (`src/androidTest`) are not run. The variant is `debug` unless you set `androidVariant`, which you need for a module with product flavours, such as `devDebug`.
 
 The report lands in `<module>/build/kgene/report/` as `kgene-report.html`, `kgene-report.md` and `kgene-report.json`. For multiplatform modules with more than one JVM target, each target gets its own folder under `build/kgene/<target>/` and its own `kgeneRun<Target>` task.
 
@@ -66,6 +68,8 @@ kgene {
     rules = layout.projectDirectory.file("kgene-mutants.json")
     customSources = layout.projectDirectory.dir("src/kgene/kotlin")
     mutateGenerated = false
+    excludeAnnotations = listOf("androidx\\.compose\\.runtime\\.Composable")
+    androidVariant = "debug"
 }
 ```
 
@@ -79,6 +83,8 @@ kgene {
 | `rules` | `-Pkgene.rules=<path>` | `kgene-mutants.json` | JSON file of [custom mutants](docs/custom-mutants.md). |
 | `customSources` | `-Pkgene.customSources=<dir>` | `src/kgene/kotlin` | Replacement functions used by custom mutants. |
 | `mutateGenerated` | `-Pkgene.mutateGenerated[=true]` | `false` | Also mutates generated sources. By default, files under the module's build directory, such as KSP output in `build/generated/ksp`, are not mutated. |
+| `excludeAnnotations` | `-Pkgene.excludeAnnotations=<regex>` | none | Regular expressions for fully qualified annotations. A function or lambda that carries a matching annotation is never mutated, nor is anything inside it. Compose's `@Composable` is excluded by default, and setting this replaces that default. |
+| `androidVariant` | `-Pkgene.androidVariant=<name>` | `debug` | The Android build variant that is mutated and whose unit tests run. |
 | | `-Pkgene.classes=<regex>` | all | Runs only the test classes whose fully qualified name matches the regular expression. |
 
 A `-P` flag always wins over the `kgene { }` value.
@@ -132,6 +138,7 @@ The report is built to be read by a coding agent:
 | Kotlin | 2.2.0 or newer, tested through 2.5.0 |
 | Gradle | 9.2 or newer |
 | JDK | 17 or newer |
+| Android Gradle plugin | Tested with 9.4, with built-in Kotlin. Local unit tests only. |
 
 See [docs/versioning.md](docs/versioning.md) for how Kotlin versions are covered.
 

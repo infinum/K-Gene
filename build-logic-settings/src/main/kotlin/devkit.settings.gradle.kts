@@ -22,5 +22,6 @@ run {
 dependencyResolutionManagement {
     repositories {
         mavenCentral()
+        google { content { includeGroup("com.android.tools.build") } }
     }
 }

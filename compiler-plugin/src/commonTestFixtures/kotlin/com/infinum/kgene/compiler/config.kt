@@ -34,6 +34,7 @@ fun TestConfigurationBuilder.configureTests() {
 object KgeneTestDirectives : SimpleDirectivesContainer() {
     val KGENE_EXCLUDE_FUNCTIONS by stringDirective("Value of the excludeFunctions option")
     val KGENE_EXCLUDE_FILES by stringDirective("Value of the excludeFiles option")
+    val KGENE_EXCLUDE_ANNOTATIONS by stringDirective("Value of the excludeAnnotations option")
     val KGENE_RULES by stringDirective("Custom mutant rules file, relative to the test data file")
 }
 
@@ -55,6 +56,7 @@ private class KgeneOptionsConfigurator(testServices: TestServices) : Environment
             put("manifest", testServices.kgeneManifest.file.path)
             module.directives[KgeneTestDirectives.KGENE_EXCLUDE_FUNCTIONS].singleOrNull()?.let { put("excludeFunctions", it) }
             module.directives[KgeneTestDirectives.KGENE_EXCLUDE_FILES].singleOrNull()?.let { put("excludeFiles", it) }
+            module.directives[KgeneTestDirectives.KGENE_EXCLUDE_ANNOTATIONS].singleOrNull()?.let { put("excludeAnnotations", it) }
             module.directives[KgeneTestDirectives.KGENE_RULES].singleOrNull()?.let { name ->
                 put("rules", testServices.moduleStructure.originalTestDataFiles.first().resolveSibling(name).path)
             }

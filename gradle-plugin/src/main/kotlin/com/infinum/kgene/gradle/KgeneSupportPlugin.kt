@@ -1,5 +1,7 @@
 package com.infinum.kgene.gradle
 
+import com.android.build.api.variant.AndroidComponentsExtension
+import com.android.build.api.variant.Variant
 import com.infinum.kgene.BuildConfig
 import com.infinum.kgene.PluginInfo
 import java.io.File
@@ -14,7 +16,9 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskProvider
+import org.gradle.api.tasks.testing.Test
 import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitSupportPlugin
+import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
 import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
@@ -31,6 +35,7 @@ public class KgeneSupportPlugin : DevKitSupportPlugin(PluginInfo.PLUGIN_INFO) {
         val extension = extensions.create(EXTENSION_NAME, KgeneExtension::class.java).apply {
             fullMatrix.convention(false)
             mutateGenerated.convention(false)
+            androidVariant.convention(DEFAULT_ANDROID_VARIANT)
             timeoutFloor.convention(DEFAULT_TIMEOUT_FLOOR_MILLIS)
             rules.convention(layout.projectDirectory.file("kgene-mutants.json"))
             customSources.convention(layout.projectDirectory.dir("src/kgene/kotlin"))
@@ -45,12 +50,13 @@ public class KgeneSupportPlugin : DevKitSupportPlugin(PluginInfo.PLUGIN_INFO) {
         pluginManager.withPlugin(KOTLIN_MULTIPLATFORM_PLUGIN) {
             afterEvaluate { configureMultiplatformTargets(settings) }
         }
+        ANDROID_PLUGINS.forEach { androidPlugin ->
+            pluginManager.withPlugin(androidPlugin) { configureAndroidTarget(settings) }
+        }
     }
 
     override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean =
-        kotlinCompilation.project.isSelected() &&
-            kotlinCompilation.name == KotlinCompilation.MAIN_COMPILATION_NAME &&
-            kotlinCompilation.target.platformType == KotlinPlatformType.jvm
+        kotlinCompilation.project.isSelected() && kotlinCompilation.isMutated(settings)
 
     override fun Project.applyToCompilation(kotlinCompilation: KotlinCompilation<*>): Provider<List<SubpluginOption>> =
         settings.compilerOptions(kotlinCompilation.target)
@@ -60,6 +66,9 @@ private const val EXTENSION_NAME = "kgene"
 private const val KOTLIN_EXTENSION = "kotlin"
 private const val KOTLIN_JVM_PLUGIN = "org.jetbrains.kotlin.jvm"
 private const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
+private val ANDROID_PLUGINS = listOf("com.android.library", "com.android.application")
+private const val DEFAULT_ANDROID_VARIANT = "debug"
+private const val ANDROID_UNIT_TEST_SUFFIX = "UnitTest"
 private const val RUN_TASK_NAME = "kgeneRun"
 private const val REPORT_TASK_NAME = "kgeneReport"
 private const val RESET_TASK_NAME = "kgeneReportReset"
@@ -160,16 +169,67 @@ private fun Project.configureMultiplatformTargets(settings: KgeneSettings) {
     }
 }
 
+private fun KotlinCompilation<*>.isMutated(settings: KgeneSettings): Boolean =
+    when (target.platformType) {
+        KotlinPlatformType.jvm -> name == KotlinCompilation.MAIN_COMPILATION_NAME
+        KotlinPlatformType.androidJvm -> name == settings.androidVariant.get()
+        else -> false
+    }
+
 private fun Project.configureMutatedTarget(target: KotlinTarget, settings: KgeneSettings, taskName: String): TaskProvider<KgeneRunTask> {
     val main = target.compilations.getByName(KotlinCompilation.MAIN_COMPILATION_NAME)
     val test = target.compilations.getByName(KotlinCompilation.TEST_COMPILATION_NAME)
     main.defaultSourceSet.kotlin.srcDir(settings.customSources.map { dir -> listOfNotNull(dir.asFile.takeIf(File::isDirectory)) })
+    val tests = MutatedTests(
+        classpath = files(mutatedClassesShadowedByTests(main, test), test.output.allOutputs, test.runtimeDependencyFiles),
+        classesDirs = test.output.classesDirs,
+        runtimeConfigurationName = checkNotNull(test.runtimeDependencyConfigurationName),
+    )
+    return configureMutatedCompilation(target, main, tests, settings, taskName)
+}
+
+private fun Project.configureAndroidTarget(settings: KgeneSettings) {
+    val target = (extensions.findByName(KOTLIN_EXTENSION) as? KotlinAndroidExtension)?.target ?: return
+    val androidComponents = androidComponents()
+    androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+        val customSources = settings.customSources.get().asFile
+        if (variant.name == settings.androidVariant.get() && customSources.isDirectory) {
+            variant.sources.kotlin?.addStaticSourceDirectory(customSources.absolutePath)
+        }
+    }
+    target.compilations.configureEach { main ->
+        if (!main.isMutated(settings)) return@configureEach
+        val unitTestTask = provider { tasks.getByName(main.name.unitTestTaskName()) as Test }
+        val tests = MutatedTests(
+            classpath = files(unitTestTask.map(Test::getClasspath)),
+            classesDirs = files(unitTestTask.map(Test::getTestClassesDirs)),
+            runtimeConfigurationName = main.name + ANDROID_UNIT_TEST_SUFFIX + "RuntimeClasspath",
+        )
+        configureMutatedCompilation(target, main, tests, settings, RUN_TASK_NAME)
+    }
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun Project.androidComponents(): AndroidComponentsExtension<*, *, Variant> =
+    extensions.getByType(AndroidComponentsExtension::class.java) as AndroidComponentsExtension<*, *, Variant>
+
+private fun String.unitTestTaskName(): String = "test" + replaceFirstChar(Char::uppercaseChar) + ANDROID_UNIT_TEST_SUFFIX
+
+private class MutatedTests(val classpath: FileCollection, val classesDirs: FileCollection, val runtimeConfigurationName: String)
+
+private fun Project.configureMutatedCompilation(
+    target: KotlinTarget,
+    main: KotlinCompilation<*>,
+    tests: MutatedTests,
+    settings: KgeneSettings,
+    taskName: String,
+): TaskProvider<KgeneRunTask> {
     main.compileTaskProvider.configure { task ->
         task.outputs.upToDateWhen { false }
         task.outputs.doNotCacheIf("K-Gene writes the mutant manifest while compiling") { true }
         task.inputs.files(settings.rules).withPropertyName("kgeneRules").withPathSensitivity(PathSensitivity.NONE)
     }
-    val junitPlatformVersion = configurations.named(checkNotNull(test.runtimeDependencyConfigurationName))
+    val junitPlatformVersion = configurations.named(tests.runtimeConfigurationName)
         .flatMap { it.incoming.resolutionResult.rootComponent }
         .map { it.junitPlatformEngineVersion() ?: FALLBACK_JUNIT_PLATFORM_VERSION }
     val projectDependencies = dependencies
@@ -185,12 +245,12 @@ private fun Project.configureMutatedTarget(target: KotlinTarget, settings: Kgene
         task.description = "Runs K-Gene mutation testing against the tests of the ${target.name.ifEmpty { "jvm" }} target."
         task.mainClass.set(RUNNER_MAIN_CLASS)
         task.maxHeapSize = RUNNER_MAX_HEAP
-        task.classpath = files(runner, mutatedClassesShadowedByTests(main, test), test.output.allOutputs, test.runtimeDependencyFiles, launcher)
+        task.classpath = files(runner, tests.classpath, launcher)
         task.manifest.set(settings.manifest(target))
         task.reportDir.set(settings.reportDir(target))
         task.rootDirectory.set(isolated.rootProject.projectDirectory)
         task.modulePath.set(path)
-        task.testRoots.from(test.output.classesDirs)
+        task.testRoots.from(tests.classesDirs)
         task.classes.set(settings.classes)
         task.operators.set(settings.operators)
         task.timeoutFloor.set(settings.timeoutFloor)

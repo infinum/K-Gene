@@ -75,6 +75,25 @@ internal open class KgeneProject(
         subproject(":c") { plugins(Plugin("java-library")) }
     }
 
+    fun androidLibraryProject(buildScriptExtra: String = "", librarySources: List<Source> = emptyList()): GradleProject =
+        newGradleProjectBuilder(GradleProject.DslKind.KOTLIN)
+            .withRootProject {
+                withBuildScript {
+                    plugins(Plugin(ANDROID_LIBRARY_PLUGIN, ANDROID_GRADLE_PLUGIN_VERSION, false), Plugin(pluginUnderTest.id, pluginUnderTest.version, false))
+                }
+                withDevKitSettings()
+            }
+            .withSubproject(":lib") {
+                sources.addAll(calculatorSources(multiplatform = false, TestFramework.JUNIT5, jvmTargets = emptyList()))
+                sources.addAll(librarySources)
+                withFile("src/main/AndroidManifest.xml", "<manifest />\n")
+                withBuildScript {
+                    plugins(Plugin(ANDROID_LIBRARY_PLUGIN), Plugin(pluginUnderTest.id))
+                    withKotlin(ANDROID_LIBRARY + buildScriptExtra)
+                }
+            }
+            .write()
+
     fun nonJvmModuleProject(): GradleProject = multiModuleProject {
         root {}
         subproject(":a") { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) }
@@ -85,6 +104,24 @@ internal open class KgeneProject(
     }
 
     companion object {
+        private const val ANDROID_LIBRARY_PLUGIN = "com.android.library"
+        private const val ANDROID_GRADLE_PLUGIN_VERSION = "9.4.1"
+
+        private val ANDROID_LIBRARY =
+            """
+            android {
+              namespace = "test.lib"
+              compileSdk = 37
+              defaultConfig { minSdk = 24 }
+            }
+            dependencies {
+              testImplementation("org.junit.jupiter:junit-jupiter:5.10.1")
+              testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.10.1")
+            }
+            tasks.withType<Test>().configureEach { useJUnitPlatform() }
+
+            """.trimIndent()
+
         private val JVM_JUNIT5 =
             """
             dependencies {

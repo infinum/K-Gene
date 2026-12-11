@@ -31,8 +31,10 @@ import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrCallableReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrElseBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.expressions.IrRichFunctionReference
@@ -42,6 +44,7 @@ import org.jetbrains.kotlin.ir.expressions.IrStringConcatenation
 import org.jetbrains.kotlin.ir.expressions.IrWhen
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.types.isNothing
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
@@ -55,6 +58,7 @@ internal class KgeneConfig(
     val excludeCalls: Regex,
     val excludeFunctions: Regex?,
     val excludeFiles: Regex? = null,
+    val excludeAnnotations: Regex = Regex(DEFAULT_EXCLUDED_ANNOTATIONS),
     val module: String = "",
     val rules: List<CustomRule> = emptyList(),
 )
@@ -142,9 +146,16 @@ internal class MutatingTransformer(
 
     private fun isExcludedFunction(function: IrFunction): Boolean {
         if (function.name.asString() in setOf("hashCode", "toString")) return true
+        if (function.annotations.any(::isExcludedAnnotation)) return true
         val name = function.fqNameWhenAvailable?.asString() ?: return false
         return config.excludeFunctions?.matches(name) == true
     }
+
+    private fun isExcludedAnnotation(annotation: IrConstructorCall): Boolean =
+        annotation.type.classFqName?.asString()?.let(config.excludeAnnotations::matches) == true
+
+    override fun visitFunctionExpression(expression: IrFunctionExpression): IrExpression =
+        if (expression.type.annotations.any(::isExcludedAnnotation)) expression else super.visitFunctionExpression(expression)
 
     override fun visitCall(expression: IrCall): IrExpression {
         val isUserComparison = expression.symbol in comparisons ||

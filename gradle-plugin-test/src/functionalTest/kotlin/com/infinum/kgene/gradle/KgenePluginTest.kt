@@ -265,6 +265,17 @@ class KgenePluginTest {
     }
 
     @Test
+    fun excludeAnnotationsSkipsAnnotatedFunctions() {
+        val skipped = devKitSource("annotation class Skip\n\nclass Tripler {\n    @Skip\n    fun triple(value: Int): Int = value * 3\n}")
+        val project = KgeneProject(extraSources = listOf(skipped), extraBuildScript = "kgene { excludeAnnotations.add(\"test\\\\.Skip\") }\n").gradleProject
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        val functions = project.rootDir.kgeneManifestRows().map { it[3] }
+        assertTrue(functions.any { it.endsWith("Calculator.add") })
+        assertFalse(functions.any { it.endsWith("Tripler.triple") })
+    }
+
+    @Test
     fun propertyOverridesExtension() {
         val project = KgeneProject(extraBuildScript = "kgene { operators.set(\"RETURN_VALUE\") }\n").gradleProject
         build(project.rootDir, "kgeneRun", "-Pkgene", "-Pkgene.operators=MATH")
@@ -331,7 +342,7 @@ private val ORDER_MAPPER =
     fun mappedTotal(amount: Int): Int = amount * 2
     """.trimIndent()
 
-private val PLUS_ONE_RULE =
+internal val PLUS_ONE_RULE =
     """
     {
       "mutants": [

@@ -1,6 +1,8 @@
 public abstract class com/infinum/kgene/gradle/KgeneExtension {
 	public fun <init> ()V
+	public abstract fun getAndroidVariant ()Lorg/gradle/api/provider/Property;
 	public abstract fun getCustomSources ()Lorg/gradle/api/file/DirectoryProperty;
+	public abstract fun getExcludeAnnotations ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getExcludeCalls ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getExcludeFunctions ()Lorg/gradle/api/provider/ListProperty;
 	public abstract fun getFullMatrix ()Lorg/gradle/api/provider/Property;

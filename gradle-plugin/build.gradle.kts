@@ -33,6 +33,7 @@ buildConfig {
 }
 
 dependencies {
+    compileOnly(libs.android.gradle.api) { isTransitive = false }
     testImplementation(kotlin("test"))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)
