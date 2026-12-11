@@ -95,6 +95,41 @@ class KgenePluginTest {
     }
 
     @Test
+    fun testSourceDirectoryThatRecompilesMainSourcesStillRecordsCoverage() {
+        val project = KgeneProject(extraBuildScript = TEST_COMPILES_MAIN_DIRECTORY).gradleProject
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        val report = project.rootDir.kgeneReport().readText()
+        assertTrue(Regex("\"reaches\":[1-9]").containsMatchIn(report), report)
+        assertFalse("\"KILLED\":0," in report, report)
+    }
+
+    @Test
+    fun testResourcesKeepPrecedenceWhenTestsRecompileMainSources() {
+        val project = KgeneProject(
+            multiplatform = true,
+            extraBuildScript = TEST_DEPENDS_ON_MAIN,
+            extraSources = listOf(GREETING_TEST),
+        ).gradleProject
+        project.rootDir.resolve("src/jvmMain/resources/greeting.txt").apply { parentFile.mkdirs() }.writeText("main")
+        project.rootDir.resolve("src/jvmTest/resources/greeting.txt").apply { parentFile.mkdirs() }.writeText("test")
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        val report = project.rootDir.kgeneReport().readText()
+        assertContains(report, "\"baselineFailing\":[]")
+        assertContains(report, "GreetingTest.readsTheTestResource()")
+    }
+
+    @Test
+    fun extensionOptsIntoMutatingGeneratedSources() {
+        val project = KgeneProject(extraBuildScript = GENERATED_SOURCE_DIR + "kgene { mutateGenerated.set(true) }\n").gradleProject
+        project.rootDir.resolve("build/generated/order/test/OrderMapper.kt").apply { parentFile.mkdirs() }.writeText(ORDER_MAPPER)
+        build(project.rootDir, "kgeneRun", "-Pkgene")
+
+        assertEquals(setOf("Calculator.kt", "OrderMapper.kt"), project.rootDir.kgeneManifestRows().map { File(it[1]).name }.toSet())
+    }
+
+    @Test
     fun generatedSourcesAreNotMutatedUnlessAskedFor() {
         val project = KgeneProject(extraBuildScript = GENERATED_SOURCE_DIR).gradleProject
         project.rootDir.resolve("build/generated/order/test/OrderMapper.kt").apply { parentFile.mkdirs() }.writeText(ORDER_MAPPER)
@@ -177,6 +212,26 @@ private val TEST_DEPENDS_ON_MAIN =
     kotlin { sourceSets.matching { it.name == "jvmTest" }.configureEach { dependsOn(sourceSets.getByName("jvmMain")) } }
 
     """.trimIndent()
+
+private val TEST_COMPILES_MAIN_DIRECTORY =
+    """
+    kotlin { sourceSets.named("test") { kotlin.srcDir("src/main/kotlin") } }
+
+    """.trimIndent()
+
+private val GREETING_TEST =
+    devKitSource(
+        """
+        class GreetingTest {
+            @Test
+            fun readsTheTestResource() {
+                assertEquals("test", checkNotNull(GreetingTest::class.java.getResource("/greeting.txt")).readText().trim())
+            }
+        }
+        """,
+        sourceSet = "jvmTest",
+        imports = listOf("org.junit.jupiter.api.Test", "org.junit.jupiter.api.Assertions.assertEquals"),
+    )
 
 private val GENERATED_SOURCE_DIR =
     """

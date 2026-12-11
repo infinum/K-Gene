@@ -61,7 +61,10 @@ internal class KgeneSettings(private val project: Project, extension: KgeneExten
 
 private fun flag(value: String): Boolean = value.isEmpty() || value.toBoolean()
 
-private fun underDirectory(directory: File): String = Regex.escape(directory.absolutePath.replace('\\', '/') + "/") + ".*"
+private fun underDirectory(directory: File): String {
+    val caseInsensitive = if (File.separatorChar == '\\') "(?i)" else ""
+    return caseInsensitive + Regex.escape(directory.absolutePath.replace('\\', '/') + "/") + ".*"
+}
 
 private fun millis(value: String): Long =
     value.toLongOrNull() ?: throw GradleException("-Pkgene.timeoutFloor must be a whole number of milliseconds, but was '$value'.")

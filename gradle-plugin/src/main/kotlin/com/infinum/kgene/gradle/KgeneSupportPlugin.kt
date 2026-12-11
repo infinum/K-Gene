@@ -147,11 +147,16 @@ private fun Project.configureMutatedTarget(target: KotlinTarget, settings: Kgene
 
 private fun Project.mutatedClassesShadowedByTests(main: KotlinCompilation<*>, test: KotlinCompilation<*>): FileCollection =
     files(
-        Callable {
-            val testRecompilesMainSources = main.allKotlinSourceSets.any { it in test.allKotlinSourceSets }
-            if (testRecompilesMainSources) main.output.allOutputs else emptyList<File>()
-        },
+        Callable { if (test.recompilesSourcesOf(main)) main.output.classesDirs else emptyList<File>() },
     )
+
+private fun KotlinCompilation<*>.recompilesSourcesOf(main: KotlinCompilation<*>): Boolean {
+    if (main.allKotlinSourceSets.any { it in allKotlinSourceSets }) return true
+    val mainDirectories = main.allKotlinSourceSets.flatMap { it.kotlin.srcDirs }.mapTo(mutableSetOf(), File::normalized)
+    return allKotlinSourceSets.any { sourceSet -> sourceSet.kotlin.srcDirs.any { it.normalized() in mainDirectories } }
+}
+
+private fun File.normalized(): File = absoluteFile.normalize()
 
 private fun ResolvedComponentResult.junitPlatformEngineVersion(): String? {
     val visited = mutableSetOf<ResolvedComponentResult>()
