@@ -75,6 +75,15 @@ internal open class KgeneProject(
         subproject(":c") { plugins(Plugin("java-library")) }
     }
 
+    fun nonJvmModuleProject(): GradleProject = multiModuleProject {
+        root {}
+        subproject(":a") { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) }
+        subproject(":web") {
+            plugins(Plugin("org.jetbrains.kotlin.multiplatform"), pluginUnderTest)
+            buildScript { withKotlin("kotlin { js { nodejs() } }\n") }
+        }
+    }
+
     companion object {
         private val JVM_JUNIT5 =
             """

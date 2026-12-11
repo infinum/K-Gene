@@ -81,6 +81,29 @@ class KgenePluginTest {
     }
 
     @Test
+    fun combinedReportDropsReportsOfModulesThatFailThisTime() {
+        val project = KgeneProject().dependentModuleProject()
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b")
+        assertTrue(project.rootDir.resolve("b").kgeneReport().isFile)
+        project.rootDir.resolve("b/src/main/kotlin/test/Doubler.kt").writeText("package test\n\nclass Doubler {\n")
+        buildAndFail(project.rootDir, "kgeneRun", "-Pkgene=:a,:b", "--continue")
+
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "{\"path\":\":a\",\"target\":null,\"status\":\"COMPLETED\"")
+        assertContains(combined, "{\"path\":\":b\",\"target\":null,\"status\":\"FAILED\",\"reportPath\":null,")
+    }
+
+    @Test
+    fun combinedReportSkipsModulesWithoutJvmTarget() {
+        val project = KgeneProject().nonJvmModuleProject()
+        build(project.rootDir, "kgeneRun", "-Pkgene=:a,:web")
+
+        val combined = project.rootDir.combinedReport().readText()
+        assertContains(combined, "{\"path\":\":a\",\"target\":null,\"status\":\"COMPLETED\"")
+        assertContains(combined, "{\"path\":\":web\",\"target\":null,\"status\":\"SKIPPED\",\"reportPath\":null,\"message\":\"no JVM target\"}")
+    }
+
+    @Test
     fun combinedReportWithConfigurationCache() {
         val project = KgeneProject(readOnlyConfigurationCache = false).dependentModuleProject()
         build(project.rootDir, "kgeneRun", "-Pkgene=:a,:b", "--configuration-cache")
