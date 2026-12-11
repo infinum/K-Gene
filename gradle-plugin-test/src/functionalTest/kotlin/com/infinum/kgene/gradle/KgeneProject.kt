@@ -6,6 +6,7 @@ import com.autonomousapps.kit.gradle.Dependency
 import com.autonomousapps.kit.gradle.Plugin
 import java.io.File
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.AbstractDevKitGradleProject
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.KotlinPlugins
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.pluginUnderTestVersion
 import org.jetbrains.kotlin.compiler.plugin.devkit.test.source as devKitSource
 
@@ -60,6 +61,26 @@ internal open class KgeneProject(
         subproject(":b") {
             sources(doublerSources())
             dependencies(Dependency.project("implementation", ":a"))
+        }
+    }
+
+    fun failingModuleProject(): GradleProject = multiModuleProject {
+        root {}
+        subproject(":a") { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) }
+        subproject(":b") {
+            sources(calculatorSources(multiplatform, TestFramework.JUNIT4, jvmTargets))
+            plugins(KotlinPlugins.jvm(kotlinVersion), pluginUnderTest)
+            dependencies(Dependency("testImplementation", "junit:junit:4.13.2"))
+        }
+        subproject(":c") { plugins(Plugin("java-library")) }
+    }
+
+    fun nonJvmModuleProject(): GradleProject = multiModuleProject {
+        root {}
+        subproject(":a") { sources(calculatorSources(multiplatform, testFramework, jvmTargets)) }
+        subproject(":web") {
+            plugins(Plugin("org.jetbrains.kotlin.multiplatform"), pluginUnderTest)
+            buildScript { withKotlin("kotlin { js { nodejs() } }\n") }
         }
     }
 
@@ -160,6 +181,12 @@ internal fun File.kgeneManifestRows(): List<List<String>> =
     resolve("build/kgene/mutants.tsv").readLines().filterNot { it.startsWith("#") || it.isBlank() }.map { it.split('\t') }
 
 internal fun File.kgeneReport(): File = resolve("build/kgene/report/kgene-report.json")
+
+internal fun File.combinedReport(extension: String = "json"): File = resolve("build/kgene/combined/kgene-report.$extension")
+
+internal fun File.reportedCounts(): Map<String, Int> =
+    Regex("\"(KILLED|SURVIVED|NO_COVERAGE|TIMED_OUT)\":(\\d+)").findAll(kgeneReport().readText())
+        .associate { it.groupValues[1] to it.groupValues[2].toInt() }
 
 internal fun File.reportedOperators(): Set<String> =
     Regex("\"operator\":\"([A-Z_]+)\"").findAll(kgeneReport().readText()).map { it.groupValues[1] }.toSet()

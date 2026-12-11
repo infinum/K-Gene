@@ -6,10 +6,12 @@ import java.io.File
 import java.util.concurrent.Callable
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.Task
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
 import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.Delete
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskProvider
 import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitSupportPlugin
@@ -36,6 +38,7 @@ public class KgeneSupportPlugin : DevKitSupportPlugin(PluginInfo.PLUGIN_INFO) {
         if (!isSelected()) return
         plugins.withType(KotlinBasePlugin::class.java).configureEach { requireSupportedKotlin(it.pluginVersion) }
         settings = KgeneSettings(this, extension, mutantIdOffset(selectedModulePaths(), path))
+        registerCombinedReport()
         pluginManager.withPlugin(KOTLIN_JVM_PLUGIN) {
             configureMutatedTarget(extensions.getByType(KotlinJvmExtension::class.java).target, settings, RUN_TASK_NAME)
         }
@@ -58,6 +61,10 @@ private const val KOTLIN_EXTENSION = "kotlin"
 private const val KOTLIN_JVM_PLUGIN = "org.jetbrains.kotlin.jvm"
 private const val KOTLIN_MULTIPLATFORM_PLUGIN = "org.jetbrains.kotlin.multiplatform"
 private const val RUN_TASK_NAME = "kgeneRun"
+private const val REPORT_TASK_NAME = "kgeneReport"
+private const val RESET_TASK_NAME = "kgeneReportReset"
+private const val REPORT_DIR_EXTRA = "kgeneReportDir"
+private const val TARGET_EXTRA = "kgeneTarget"
 private const val RUNNER_MAIN_CLASS = "com.infinum.kgene.runner.MainKt"
 private const val RUNNER_MAX_HEAP = "3g"
 private const val DEFAULT_TIMEOUT_FLOOR_MILLIS = 2_000L
@@ -73,6 +80,53 @@ private fun Project.selectedModulePaths(): Collection<String> =
         is KgeneSelection.Modules -> selection.paths
         else -> rootProject.allprojects.map(Project::getPath)
     }
+
+private fun Project.registerCombinedReport() {
+    val root = rootProject
+    if (REPORT_TASK_NAME in root.tasks.names) return
+    val reset = root.tasks.register(RESET_TASK_NAME, Delete::class.java) { task ->
+        task.description = "Deletes the K-Gene module reports that this build writes again, so the combined report only reads fresh ones."
+    }
+    val report = root.tasks.register(REPORT_TASK_NAME, KgeneReportTask::class.java) { task ->
+        task.group = "verification"
+        task.description = "Combines the K-Gene reports of every module mutated in this build."
+        task.rootDirectory.set(root.layout.projectDirectory)
+        task.outputDir.set(root.layout.buildDirectory.dir("kgene/combined"))
+    }
+    val selection = selection()
+    gradle.taskGraph.whenReady { graph ->
+        val reportTask = report.get()
+        if (!graph.hasTask(reportTask)) return@whenReady
+        val runs = graph.allTasks.mapNotNull(Task::reportEntry)
+        val ran = runs.mapTo(mutableSetOf(), ReportEntry::path)
+        val skipped = root.selectedModulePaths(selection).filterNot(ran::contains).map { ReportEntry(it, null, null, root.skipReason(it)) }
+        reportTask.entries.set(runs + skipped)
+        reset.get().delete(runs.flatMap { listOf(File(it.reportDir, REPORT_JSON), File(it.reportDir, ERROR_FILE)) })
+    }
+}
+
+private fun Task.reportEntry(): ReportEntry? {
+    val extra = extensions.extraProperties
+    if (!extra.has(REPORT_DIR_EXTRA)) return null
+    val reportDir = (extra.get(REPORT_DIR_EXTRA) as Provider<*>).get() as File
+    return ReportEntry(project.path, (extra.get(TARGET_EXTRA) as String).ifEmpty { null }, reportDir, null)
+}
+
+private fun Project.selectedModulePaths(selection: KgeneSelection): List<String> =
+    when (selection) {
+        is KgeneSelection.Modules -> selection.paths.toList()
+        KgeneSelection.All -> allprojects.filter { it.extensions.findByName(EXTENSION_NAME) != null }.map(Project::getPath)
+        KgeneSelection.None -> emptyList()
+    }
+
+private fun Project.skipReason(modulePath: String): String {
+    val module = findProject(modulePath) ?: return "no such project"
+    return when {
+        module.extensions.findByName(EXTENSION_NAME) == null -> "does not apply K-Gene"
+        module.tasks.names.none { it.startsWith(RUN_TASK_NAME) } -> "no JVM target"
+        else -> "not run in this build"
+    }
+}
 
 private fun requireSupportedKotlin(kotlinVersion: String) {
     if (KotlinToolingVersion(kotlinVersion) < KotlinToolingVersion(BuildConfig.MINIMUM_KOTLIN_VERSION)) {
@@ -142,6 +196,10 @@ private fun Project.configureMutatedTarget(target: KotlinTarget, settings: Kgene
         task.timeoutFloor.set(settings.timeoutFloor)
         task.fullMatrix.set(settings.fullMatrix)
         task.junitPlatformVersion.set(junitPlatformVersion)
+        task.dependsOn(":$RESET_TASK_NAME")
+        task.finalizedBy(":$REPORT_TASK_NAME")
+        task.extensions.extraProperties.set(REPORT_DIR_EXTRA, settings.reportDir(target).map { it.asFile })
+        task.extensions.extraProperties.set(TARGET_EXTRA, if (taskName == RUN_TASK_NAME) "" else target.name)
     }
 }
 

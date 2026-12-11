@@ -13,6 +13,7 @@ class ManifestTest {
             listOf(
                 "#pluginMillis=42",
                 "#rule=noop\tdrops the call\tremoveCall\t7",
+                "#skipped=${projectDir}/src/A.kt\t5\tdemo.A.k\tcopies too large",
                 "0\t${projectDir}/src/A.kt\t3\tdemo.A.f\tArithmetic\t+ to -\thash0\ta + b\t",
                 "1\t${projectDir}/src/A.kt\t4\tdemo.A.g\tBoolean\ttrue to false\thash1\tx == y\tnote text",
                 "2\t${projectDir}/src/B.kt\t9\tdemo.B.h\tArithmetic\t* to /\thash2\ta * b\t",
