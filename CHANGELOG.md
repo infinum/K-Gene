@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- `kgeneRun` no longer fails in a module that has nothing to mutate, such as a module with only an Android manifest. It reports no mutants, and it no longer needs a JUnit engine on the test classpath when there are no mutants.
 - Callable references passed to a mutated inline call (`filter(Order::paid)`, `filter(ids::contains)`) are copied with a parent, and their bound receivers are evaluated once, in argument order.
 - A mutated inline call whose lambda copies would exceed 4,000 IR nodes is left unmutated instead of producing a method that is too large. The same applies to a custom `replaceCall` whose replacement can't inline a lambda that calls a suspend function or returns non-locally. Both are listed in the manifest on `#skipped=` lines, which the runner ignores.
 

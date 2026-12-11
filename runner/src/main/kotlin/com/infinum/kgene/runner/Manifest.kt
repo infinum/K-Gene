@@ -23,7 +23,7 @@ internal class Manifest(val mutants: List<MutantInfo>, val pluginMillis: Long, v
             var pluginMillis = 0L
             val rules = mutableListOf<RuleInfo>()
             val root = projectDir.toPath().toAbsolutePath()
-            val mutants = file.readLines().mapNotNull { line ->
+            val mutants = file.takeIf(File::exists)?.readLines().orEmpty().mapNotNull { line ->
                 if (line.startsWith("#pluginMillis=")) {
                     pluginMillis = line.substringAfter('=').toLong()
                     return@mapNotNull null

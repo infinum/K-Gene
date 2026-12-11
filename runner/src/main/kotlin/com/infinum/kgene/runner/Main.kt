@@ -25,6 +25,13 @@ internal fun discoverOrNull(launcher: Launcher, request: LauncherDiscoveryReques
         null
     }
 
+internal fun baselineOrNull(plan: TestPlan?, mutantIds: Set<Int>, launcher: Launcher): Baseline? =
+    when {
+        plan != null -> BaselineRecorder(plan, mutantIds).run(launcher)
+        mutantIds.isEmpty() -> Baseline(emptyList())
+        else -> null
+    }
+
 internal fun run(options: Options): Int {
     val timings = Timings()
     val mutants = timings.measure("read manifest") { Manifest.read(options.manifest, options.projectDir, options.operators) }
@@ -39,12 +46,12 @@ internal fun run(options: Options): Int {
                 .build(),
         )
     }
-    if (plan == null) {
+    val mutantIds = mutants.mutants.mapTo(mutableSetOf(), MutantInfo::id)
+    val baseline = timings.measure("baseline run with coverage") { baselineOrNull(plan, mutantIds, launcher) }
+    if (baseline == null) {
         System.err.println(NO_ENGINE_MESSAGE)
         return EXIT_NO_ENGINE
     }
-    val mutantIds = mutants.mutants.mapTo(mutableSetOf(), MutantInfo::id)
-    val baseline = timings.measure("baseline run with coverage") { BaselineRecorder(plan, mutantIds).run(launcher) }
     println("kgene: ${mutants.mutants.size} mutants, ${baseline.tests.size} tests (${baseline.failing.size} failing in baseline)")
 
     val executor = MutantExecutor(options)

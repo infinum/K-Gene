@@ -39,4 +39,13 @@ class ManifestTest {
 
         assertEquals(listOf(0, 2), manifest.mutants.map { it.id })
     }
+
+    @Test
+    fun missingManifestMeansNoMutants() {
+        val manifest = Manifest.read(File(projectDir, "absent.tsv"), projectDir, operators = null)
+
+        assertEquals(emptyList(), manifest.mutants)
+        assertEquals(emptyList(), manifest.rules)
+        assertEquals(0, manifest.pluginMillis)
+    }
 }

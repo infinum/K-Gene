@@ -76,6 +76,22 @@ class RunnerEndToEndTest {
     }
 
     @Test
+    fun withoutMutantsNoEngineIsNeeded() {
+        val launcher = LauncherFactory.create(LauncherConfig.builder().enableTestEngineAutoRegistration(false).build())
+
+        assertEquals(emptyList(), baselineOrNull(plan = null, mutantIds = emptySet(), launcher = launcher)?.tests)
+        assertNull(baselineOrNull(plan = null, mutantIds = setOf(0), launcher = launcher))
+    }
+
+    @Test
+    fun anEmptyManifestWritesAReportWithoutMutants() {
+        val exit = run(options(fixtureClasses, mutants = ""))
+
+        assertEquals(0, exit)
+        assertContains(File(dir, "report/kgene-report.json").readText(), "\"mutants\":[]")
+    }
+
+    @Test
     fun jupiterOnTheClasspathCountsAsAnEngine() {
         assertNotNull(discoverOrNull(LauncherFactory.create(), request()))
     }
