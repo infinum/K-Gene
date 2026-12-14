@@ -24,7 +24,7 @@ Then apply the Gradle plugin to a Kotlin JVM, multiplatform or Android module:
 ```kotlin
 plugins {
     id("org.jetbrains.kotlin.jvm")
-    id("com.infinum.kgene") version "0.1.0"
+    id("com.infinum.kgene") version "0.2.0"
 }
 ```
 

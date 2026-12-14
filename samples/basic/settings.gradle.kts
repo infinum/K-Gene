@@ -7,7 +7,7 @@ pluginManagement {
     }
     plugins {
         id("org.jetbrains.kotlin.jvm") version kotlinVersion
-        id("com.infinum.kgene") version "0.1.0"
+        id("com.infinum.kgene") version "0.2.0"
     }
 }
 

@@ -20,7 +20,7 @@ Then apply the plugin:
 // build.gradle.kts of the module you want to test
 plugins {
     id("org.jetbrains.kotlin.jvm")
-    id("com.infinum.kgene") version "0.1.0"
+    id("com.infinum.kgene") version "0.2.0"
 }
 ```
 
