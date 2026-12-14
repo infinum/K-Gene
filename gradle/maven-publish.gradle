@@ -5,7 +5,10 @@
 // each module's own gradle.properties.
 //
 // Deploy: ./gradlew publishToMavenCentral (upload, then release manually at
-// central.sonatype.com/publishing) or ./gradlew publishAndReleaseToMavenCentral.
+// central.sonatype.com/publishing) or ./gradlew publishAndReleaseToMavenCentral. The root
+// build loads the plugin once and forwards both tasks to the included builds. The Central
+// Portal user token comes from the mavenCentralUsername and mavenCentralPassword Gradle
+// properties, for example ORG_GRADLE_PROJECT_mavenCentralUsername in the environment.
 import java.util.Properties
 
 apply plugin: "com.vanniktech.maven.publish"
@@ -16,11 +19,6 @@ while (!new File(repositoryRoot, "build-logic-settings").isDirectory()) {
     repositoryRoot = repositoryRoot.parentFile
 }
 new File(repositoryRoot, "gradle.properties").withReader { repositoryProperties.load(it) }
-
-// Central Portal credentials, mapped from the environment variable names used for
-// deployment (portal user tokens).
-System.getenv("SONATYPE_USERNAME")?.with { project.ext.mavenCentralUsername = it }
-System.getenv("SONATYPE_PASS")?.with { project.ext.mavenCentralPassword = it }
 
 mavenPublishing {
     // The root mavenCentralPublishing property already does this, but included builds do

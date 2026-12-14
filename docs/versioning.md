@@ -13,6 +13,20 @@ K-Gene follows [semantic versioning](https://semver.org). The version lives in `
 
 Releases are listed in [CHANGELOG.md](../CHANGELOG.md).
 
+## Releasing
+
+1. Set `VERSION_NAME` in `gradle.properties`, rename the changelog's `Unreleased` heading to the version, and update the version in the README, the getting-started guide and the samples.
+2. Push to `main` and wait for the quality checks to pass.
+3. Upload every artifact with one command. It needs a Central Portal user token in the `mavenCentralUsername` and `mavenCentralPassword` Gradle properties, and the signing key in `~/.gradle/gradle.properties`:
+
+   ```bash
+   ORG_GRADLE_PROJECT_mavenCentralUsername=<token user> ORG_GRADLE_PROJECT_mavenCentralPassword=<token password> ./gradlew publishToMavenCentral
+   ```
+
+   The runtime and the Gradle plugin are separate included builds, so Central shows one deployment for them each and one for the compiler plugin and the runner.
+4. Check the deployments at [central.sonatype.com/publishing](https://central.sonatype.com/publishing) and publish them. `publishAndReleaseToMavenCentral` uploads and publishes in one step.
+5. Tag the release commit with the version and push the tag.
+
 ## Kotlin versions
 
 The compiler plugin supports Kotlin 2.2.0 and newer. It is built with the JetBrains Compiler Plugin DevKit, which publishes one compiler plugin artifact for a range of Kotlin versions and lets the Kotlin Gradle plugin choose the matching variant. The range starts at `kotlinMin` in `gradle/libs.versions.toml` and the build is tested against Kotlin 2.5.0.

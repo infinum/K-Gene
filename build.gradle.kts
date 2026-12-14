@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.gradle.maven.publish) apply false
 }
 
 tasks.named("publishToMavenLocal") {
@@ -10,7 +11,7 @@ tasks.named("publishToMavenLocal") {
     )
 }
 
-listOf("detekt", "dokkaGenerate").forEach { taskName ->
+listOf("detekt", "dokkaGenerate", "publishToMavenCentral", "publishAndReleaseToMavenCentral").forEach { taskName ->
     tasks.register(taskName) {
         dependsOn(
             gradle.includedBuild("runtime").task(":$taskName"),
