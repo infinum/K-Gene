@@ -16,7 +16,7 @@ serialization = "1.9.0"
 junit = "6.1.3"
 
 # https://developer.android.com/build/releases/gradle-plugin (compile-only API for the Android variant hooks)
-androidGradleApi = "8.11.0"
+androidGradleApi = "9.5.3"
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
