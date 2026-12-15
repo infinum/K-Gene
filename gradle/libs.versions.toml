@@ -7,16 +7,16 @@ publish = "0.37.0"
 dokka = "2.3.1"
 # https://github.com/detekt/detekt
 detekt = "1.23.8"
-devkit = "0.2.0"
+devkit = "0.2.1"
 # https://github.com/GradleUp/tapmoc
 tapmoc = "0.5.0"
 # https://github.com/Kotlin/kotlinx.serialization (1.10+ need a Kotlin 2.3+ stdlib; the plugin runs inside Kotlin 2.2 compilers)
-serialization = "1.9.0"
+serialization = "1.13.0"
 # https://github.com/junit-team/junit-framework (6.x needs Java 17)
 junit = "6.1.3"
 
 # https://developer.android.com/build/releases/gradle-plugin (compile-only API for the Android variant hooks)
-androidGradleApi = "8.11.0"
+androidGradleApi = "8.13.2"
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
