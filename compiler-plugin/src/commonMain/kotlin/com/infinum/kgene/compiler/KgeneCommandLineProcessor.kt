@@ -18,7 +18,7 @@ internal object KgeneKeys {
     val EXCLUDE_FILES = CompilerConfigurationKey<String>("kgene source files never mutated")
     val EXCLUDE_ANNOTATIONS = CompilerConfigurationKey<String>("kgene annotations whose functions are never mutated")
     val MODULE = CompilerConfigurationKey<String>("kgene module path")
-    val RULES = CompilerConfigurationKey<String>("kgene custom mutant rules file")
+    val RULES = CompilerConfigurationKey<String>("kgene custom mutant rules, Base64 of a Properties text")
 }
 
 class KgeneCommandLineProcessor : DevKitCLP {
@@ -30,7 +30,7 @@ class KgeneCommandLineProcessor : DevKitCLP {
         CliOption("excludeFiles", "<regex>", "Source file paths, with / separators, that are never mutated", required = false),
         CliOption("excludeAnnotations", "<regex>", "Fully qualified annotations whose functions and lambdas are never mutated", required = false),
         CliOption("module", "<path>", "Gradle path of the module, for custom mutant targets", required = false),
-        CliOption("rules", "<path>", "JSON file with custom mutants", required = false),
+        CliOption("rulesData", "<base64>", "Custom mutants, as the Gradle plugin encodes them from the rules JSON file", required = false),
     )
 
     override fun processOption(option: AbstractCliOption, value: String, configuration: CompilerConfiguration) {
@@ -42,7 +42,7 @@ class KgeneCommandLineProcessor : DevKitCLP {
             "excludeFiles" -> configuration.put(KgeneKeys.EXCLUDE_FILES, value)
             "excludeAnnotations" -> configuration.put(KgeneKeys.EXCLUDE_ANNOTATIONS, value)
             "module" -> configuration.put(KgeneKeys.MODULE, value)
-            "rules" -> configuration.put(KgeneKeys.RULES, value)
+            "rulesData" -> configuration.put(KgeneKeys.RULES, value)
         }
     }
 }

@@ -32,7 +32,8 @@ internal class KgeneSettings(private val project: Project, extension: KgeneExten
     val androidVariant: Provider<String> = property("androidVariant").orElse(extension.androidVariant)
     private val mutateGenerated: Provider<Boolean> = property("mutateGenerated").map(::flag).orElse(extension.mutateGenerated)
     val customSources: Provider<Directory> = property("customSources").map(projectDirectory::dir).orElse(extension.customSources)
-    val rules: Provider<File> = property("rules").map(projectDirectory::file).orElse(extension.rules).map(RegularFile::getAsFile)
+    private val rulesFile: Provider<RegularFile> = property("rules").map(projectDirectory::file).orElse(extension.rules)
+    val rules: Provider<File> = rulesFile.map(RegularFile::getAsFile)
     private val excludeCalls: Provider<List<String>> = property("excludeCalls").map(::listOf).orElse(extension.excludeCalls)
     private val excludeFunctions: Provider<List<String>> = property("excludeFunctions").map(::listOf).orElse(extension.excludeFunctions)
     private val excludeAnnotations: Provider<List<String>> = property("excludeAnnotations").map(::listOf).orElse(extension.excludeAnnotations)
@@ -45,8 +46,9 @@ internal class KgeneSettings(private val project: Project, extension: KgeneExten
             listOfNotNull(regexOption("excludeCalls", calls), regexOption("excludeFunctions", functions))
         }.zip(excludeAnnotations) { options, annotations -> options + listOfNotNull(regexOption("excludeAnnotations", annotations)) }
             .zip(excludedFiles, List<SubpluginOption>::plus)
-        val rulesOption = rules.map { file -> listOfNotNull(file.takeIf(File::isFile)?.let { SubpluginOption("rules", it.absolutePath) }) }
-            .orElse(emptyList())
+        val rulesOption = properties.fileContents(rulesFile).asText.zip(rules) { json, file ->
+            listOf(SubpluginOption("rulesData", CustomRulesFile.encode(json, file.path)))
+        }.orElse(emptyList())
         return manifest(target).zip(rulesOption) { manifestFile, rulesOptions ->
             listOf(
                 SubpluginOption("manifest", manifestFile.asFile.absolutePath),

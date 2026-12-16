@@ -1,1 +1,0 @@
-{ "mutants": [ { "name": "eagerFilter", "description": "filter runs eagerly", "action": "replaceCall", "call": "kotlin.collections.filter", "with": "filterEager" } ] }

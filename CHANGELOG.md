@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The compiler plugin no longer depends on kotlinx-serialization, so it brings no third-party library into the Kotlin compiler. The Gradle plugin now reads and checks `kgene-mutants.json` with the JSON parser that ships with Gradle, and passes the rules to the compiler plugin in its `rulesData` option. The rules file format is unchanged. A broken rules file now fails when the compile task's options are resolved with the same messages as before.
+- The compiler plugin option `rules=<path>` is replaced by `rulesData`. This only matters if you call the compiler plugin without the Gradle plugin.
+
 ## 0.2.0
 
 ### Added
