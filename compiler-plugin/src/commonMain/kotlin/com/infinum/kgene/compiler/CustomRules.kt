@@ -1,10 +1,8 @@
 package com.infinum.kgene.compiler
 
-import java.io.File
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonPrimitive
+import java.io.StringReader
+import java.util.Base64
+import java.util.Properties
 
 internal enum class CustomAction(val jsonName: String) {
     REMOVE_CALL("removeCall"),
@@ -33,74 +31,37 @@ internal class CustomRule(
     var sites = 0
 }
 
-@Serializable
-private class RulesFileDto(val mutants: List<RuleDto>? = null)
-
-@Serializable
-private class RuleDto(
-    val name: String? = null,
-    val description: String? = null,
-    val action: String? = null,
-    val target: TargetDto = TargetDto(),
-    val call: String? = null,
-    val with: String? = null,
-    val value: JsonPrimitive? = null,
-    val from: JsonPrimitive? = null,
-    val to: JsonPrimitive? = null,
-)
-
-@Serializable
-private class TargetDto(
-    val module: String? = null,
-    val `package`: String? = null,
-    val `class`: String? = null,
-    val function: String? = null,
-)
-
+/**
+ * Reads the rules the Gradle plugin passes in the `rulesData` option: Base64 of a `java.util.Properties` text with
+ * `mutants=<count>` and `<index>.<field>` keys. The Gradle plugin parses and checks the JSON rules file, so the
+ * compiler plugin needs no JSON library.
+ */
 internal object CustomRules {
-    private val json = Json { ignoreUnknownKeys = true }
-
-    fun read(file: File): List<CustomRule> {
-        val path = file.path
-        if (!file.isFile) error("kgene: rules file $path does not exist")
-        val root = try {
-            json.decodeFromString<RulesFileDto>(file.readText())
-        } catch (e: SerializationException) {
-            error("kgene: invalid rules file $path: ${e.message}")
-        }
-        val entries = root.mutants ?: error("kgene: $path has no \"mutants\" array")
-        return entries.mapIndexed(::toRule)
+    fun decode(data: String): List<CustomRule> {
+        val properties = Properties().apply { load(StringReader(String(Base64.getDecoder().decode(data), Charsets.UTF_8))) }
+        val count = properties.getProperty("mutants")?.toIntOrNull() ?: error("kgene: rulesData has no mutant count")
+        return List(count) { index -> toRule(index) { field -> properties.getProperty("$index.$field") } }
     }
 
-    private fun toRule(index: Int, dto: RuleDto): CustomRule {
-        val name = dto.name ?: error("kgene: mutants[$index] needs a \"name\"")
-        val where = "kgene: mutant \"$name\""
-        val actionName = dto.action ?: error("$where needs an \"action\": ${CustomAction.entries.joinToString { it.jsonName }}")
+    private fun toRule(index: Int, field: (String) -> String?): CustomRule {
+        val name = field("name") ?: error("kgene: mutants[$index] needs a \"name\"")
+        val actionName = field("action")
         val action = CustomAction.entries.firstOrNull { it.jsonName == actionName }
-            ?: error("$where has unknown action \"$actionName\"; use one of ${CustomAction.entries.joinToString { it.jsonName }}")
-        val rule = CustomRule(
+            ?: error("kgene: mutant \"$name\" has unknown action \"$actionName\"")
+        return CustomRule(
             name = name,
-            description = dto.description ?: "",
+            description = field("description") ?: "",
             action = action,
-            module = dto.target.module?.let(::glob),
-            packageName = dto.target.`package`?.let(::glob),
-            className = dto.target.`class`?.let(::glob),
-            functionName = dto.target.function?.let(::glob),
-            call = dto.call?.let(::glob),
-            with = dto.with,
-            value = dto.value?.content,
-            from = dto.from?.content,
-            to = dto.to?.content,
+            module = field("module")?.let(::glob),
+            packageName = field("package")?.let(::glob),
+            className = field("class")?.let(::glob),
+            functionName = field("function")?.let(::glob),
+            call = field("call")?.let(::glob),
+            with = field("with"),
+            value = field("value"),
+            from = field("from"),
+            to = field("to"),
         )
-        val missing = when (action) {
-            CustomAction.REMOVE_CALL -> listOf("call" to rule.call)
-            CustomAction.REPLACE_CALL, CustomAction.WRAP_CALL -> listOf("call" to rule.call, "with" to rule.with)
-            CustomAction.RETURN_VALUE -> listOf("value" to rule.value)
-            CustomAction.WRAP_RETURN -> listOf("with" to rule.with)
-            CustomAction.REPLACE_CONSTANT, CustomAction.REPLACE_ENUM -> listOf("from" to rule.from, "to" to rule.to)
-        }.filter { it.second == null }.map { it.first }
-        if (missing.isNotEmpty()) error("$where (${action.jsonName}) needs ${missing.joinToString { "\"$it\"" }}")
-        return rule
     }
 
     fun glob(pattern: String): Regex = Regex(

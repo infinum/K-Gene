@@ -1,4 +1,4 @@
-// KGENE_RULES: stringTemplate.json
+// KGENE_RULES: stringTemplate.properties
 import com.infinum.kgene.compiler.lastMutants
 
 fun limit(): Int {

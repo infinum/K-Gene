@@ -1,1 +1,0 @@
-{ "mutants": [ { "name": "neverReady", "description": "ready is always false", "action": "returnValue", "value": "false", "target": { "function": "isReady|alreadyFalse" } } ] }

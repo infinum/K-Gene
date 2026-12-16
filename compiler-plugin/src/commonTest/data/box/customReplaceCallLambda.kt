@@ -1,4 +1,4 @@
-// KGENE_RULES: customReplaceCallLambda.json
+// KGENE_RULES: customReplaceCallLambda.properties
 import com.infinum.kgene.compiler.lastManifest
 import com.infinum.kgene.compiler.lastMutants
 import com.infinum.kgene.runtime.KgeneState

@@ -1,4 +1,4 @@
-// KGENE_RULES: customReplaceCall.json
+// KGENE_RULES: customReplaceCall.properties
 import com.infinum.kgene.compiler.lastMutants
 import kotlin.math.max
 

@@ -1,4 +1,4 @@
-// KGENE_RULES: customReturnValue.json
+// KGENE_RULES: customReturnValue.properties
 import com.infinum.kgene.compiler.lastMutants
 import com.infinum.kgene.runtime.KgeneState
 

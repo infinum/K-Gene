@@ -1,1 +1,0 @@
-{ "mutants": [ { "name": "maxToMin", "description": "max becomes min", "action": "replaceCall", "call": "kotlin.math.max", "with": "kotlin.math.min" } ] }

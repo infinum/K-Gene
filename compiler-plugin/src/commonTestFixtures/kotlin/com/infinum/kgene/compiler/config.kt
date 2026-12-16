@@ -2,6 +2,7 @@ package com.infinum.kgene.compiler
 
 import java.io.File
 import java.nio.file.Files
+import java.util.Base64
 import org.jetbrains.kotlin.compiler.plugin.devkit.services.configurePlugin
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
@@ -35,7 +36,7 @@ object KgeneTestDirectives : SimpleDirectivesContainer() {
     val KGENE_EXCLUDE_FUNCTIONS by stringDirective("Value of the excludeFunctions option")
     val KGENE_EXCLUDE_FILES by stringDirective("Value of the excludeFiles option")
     val KGENE_EXCLUDE_ANNOTATIONS by stringDirective("Value of the excludeAnnotations option")
-    val KGENE_RULES by stringDirective("Custom mutant rules file, relative to the test data file")
+    val KGENE_RULES by stringDirective("Custom mutant rules as the Gradle plugin encodes them (a Properties file), relative to the test data file")
 }
 
 class KgeneManifest(@Suppress("unused") testServices: TestServices) : TestService {
@@ -58,7 +59,8 @@ private class KgeneOptionsConfigurator(testServices: TestServices) : Environment
             module.directives[KgeneTestDirectives.KGENE_EXCLUDE_FILES].singleOrNull()?.let { put("excludeFiles", it) }
             module.directives[KgeneTestDirectives.KGENE_EXCLUDE_ANNOTATIONS].singleOrNull()?.let { put("excludeAnnotations", it) }
             module.directives[KgeneTestDirectives.KGENE_RULES].singleOrNull()?.let { name ->
-                put("rules", testServices.moduleStructure.originalTestDataFiles.first().resolveSibling(name).path)
+                val rules = testServices.moduleStructure.originalTestDataFiles.first().resolveSibling(name).readBytes()
+                put("rulesData", Base64.getEncoder().encodeToString(rules))
             }
         }
         val processor = KgeneCommandLineProcessor()
